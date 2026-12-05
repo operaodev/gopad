@@ -201,6 +201,36 @@ func TestDevicesPanelClosesAndReopens(t *testing.T) {
 	app.WaitFor("id:connection-screen", time.Second)
 }
 
+func TestGamepadSectionShowsNoController(t *testing.T) {
+	service := &fakeDeviceService{devices: []services.Device{
+		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+	}}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("id:connection-screen", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-screen", time.Second)
+	if height := app.Find("id:gamepad-screen").Bounds().Size.Height; height < 600 {
+		t.Fatalf("gamepad screen height = %.0f, want it to fill the content area", height)
+	}
+	app.WaitFor("id:home-disconnected-title", time.Second)
+	if title := app.Find("id:home-disconnected-title").Text; title != "No controller connected" {
+		t.Fatalf("gamepad state title = %q, want the no-controller title", title)
+	}
+}
+
+func TestGamepadSectionShowsBluetoothOff(t *testing.T) {
+	service := &fakeDeviceService{scanErr: services.ErrBluetoothDisabled}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("id:connect-notice-title", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:home-bluetooth-off", time.Second)
+	if title := app.Find("id:home-bluetooth-off-title").Text; !strings.Contains(strings.ToLower(title), "bluetooth") {
+		t.Fatalf("gamepad Bluetooth title = %q, want Bluetooth", title)
+	}
+}
+
 func TestSettingsButtonOpensScreen(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
 		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
@@ -507,6 +537,10 @@ func TestScreenshots(t *testing.T) {
 	app.WaitForGone("id:connection-screen", time.Second)
 	app.Screenshot("en/home")
 
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-screen", time.Second)
+	app.Screenshot("en/gamepad")
+
 	app.Press("id:devices-trigger")
 	app.WaitFor("id:connection-screen", time.Second)
 	app.Press("label:Connect to Gamepad2")
@@ -548,6 +582,10 @@ func TestScreenshots(t *testing.T) {
 	app.Press("id:devices-trigger")
 	app.WaitFor("id:connection-screen", time.Second)
 	app.Screenshot("es/connection")
+
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-screen", time.Second)
+	app.Screenshot("es/gamepad")
 }
 
 // TestScreenshotNarrow saves the connection screen at a phone-sized window.
@@ -571,6 +609,10 @@ func TestScreenshotBluetoothOff(t *testing.T) {
 	app := startApp(t, service, "en")
 	app.WaitFor("id:connect-notice-title", time.Second)
 	app.Screenshot("en/connection-bluetooth-off")
+
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:home-bluetooth-off", time.Second)
+	app.Screenshot("en/gamepad-bluetooth-off")
 }
 
 // TestScreenshotHomeBluetoothOff saves the dashboard with Bluetooth disabled.

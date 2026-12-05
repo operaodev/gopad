@@ -38,6 +38,7 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | `app.go` | Entry point: sets the theme and starts the app model in a 980×760 window. |
 | `appmodel.go` | Shared `appModel`: signals, screens, scanning/connection lifecycle, language and theme persistence. |
 | `home.go` | App shell: sidebar, sidebar items/toggle and `mainContent` switch. |
+| `gamepad.go` | Gamepad section: sidebar entry, status screen and connected/off icon. |
 | `dashboard.go` | Dashboard: connected controller, empty state and Bluetooth-off state. |
 | `connection.go` | Connection screen: connected controller, nearby devices list and scan action. |
 | `settings.go` | Settings, language and theme screens, plus shared settings rows/options. |
@@ -54,11 +55,12 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 ### State and rendering
 
 - `appModel` owns all shared state. Signals come from `core` (`core.NewSignal`, `core.NewCollection`).
-- Screens are selected with the `screen` signal: `screenDashboard`, `screenConnection`, `screenSettings`, `screenLanguage`, `screenTheme`.
+- Screens are selected with the `screen` signal: `screenDashboard`, `screenGamepad`, `screenConnection`, `screenSettings`, `screenLanguage`, `screenTheme`.
 - `mainContent` renders the current screen through `core.Dynamic`.
 - Use reactive fields for UI that changes: `ClassFunc`, `StyleFunc`, `ContentFunc`, `SVGFunc`, `core.Show`, `core.Dynamic`.
 - Reading `m.cx.Env().Window()` or a signal inside those functions tracks changes. Do **not** read signals eagerly while building a static node unless the value is intentionally fixed at mount.
 - Sidebar responsiveness is derived from window width (`sidebarNarrow`, `sidebarExpanded`); below 640 px the sidebar collapses and the toggle is hidden.
+- The Gamepad sidebar icon follows the controller state: `Gamepad2` while connected or connecting, the custom `gamepadOffIcon` otherwise.
 - Persisted preferences use `cx.Storage()`: `"locale"` and `"theme"`.
 
 ### UI conventions

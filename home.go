@@ -33,6 +33,7 @@ func (m *appModel) sidebar() core.Node {
 		},
 		Children: []core.Node{
 			core.View{Class: "flex flex-col gap-1 px-2 pt-3", Children: []core.Node{
+				m.gamepadButton(),
 				m.connectionButton(),
 				m.settingsButton(),
 				m.accountPopover(),
@@ -115,6 +116,8 @@ func (m *appModel) sidebarToggle() core.Node {
 func (m *appModel) mainContent() core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		switch m.screen.Get() {
+		case screenGamepad:
+			return m.gamepadScreen()
 		case screenConnection:
 			return m.connectionScreen()
 		case screenSettings:

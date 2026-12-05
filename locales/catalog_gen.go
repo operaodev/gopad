@@ -67,6 +67,8 @@ var supplied = map[string]Translation{}
 const (
 	textAppName = iota
 	textConnectionSection
+	textGamepadSection
+	textGamepadSubtitle
 	textDevices
 	textYourDevice
 	textYourDeviceSubtitle
@@ -124,6 +126,8 @@ const (
 var keyOfText = [numTexts]string{
 	"appName",
 	"connectionSection",
+	"gamepadSection",
+	"gamepadSubtitle",
 	"devices",
 	"yourDevice",
 	"yourDeviceSubtitle",
@@ -179,6 +183,8 @@ var keyOfText = [numTexts]string{
 var textsEn = i18n.NewTexts(""+
 	"GoPad"+
 	"Connection"+
+	"Gamepad"+
+	"Check your controller status and connection."+
 	"Devices"+
 	"Your device"+
 	"Manage your connected controller."+
@@ -231,6 +237,8 @@ var textsEn = i18n.NewTexts(""+
 	[]uint16{
 		5,
 		10,
+		7,
+		44,
 		7,
 		11,
 		33,
@@ -286,11 +294,13 @@ var textsEn = i18n.NewTexts(""+
 var textsEs = i18n.NewTexts(""+
 	"GoPad"+
 	"Conexión"+
+	"Mando"+
+	"Revisa el estado y la conexión de tu mando."+
 	"Dispositivos"+
 	"Tu dispositivo"+
 	"Gestiona el mando conectado."+
 	"Buscando dispositivos"+
-	"Busca y conecta un gamepad compatible."+
+	"Busca y conecta un mando compatible."+
 	"Cerrar"+
 	"Bluetooth desactivado"+
 	"Configuración"+
@@ -314,7 +324,7 @@ var textsEs = i18n.NewTexts(""+
 	"No compatible"+
 	"La conexión está en curso."+
 	"Ningún mando conectado"+
-	"Conecta un gamepad para empezar a configurarlo."+
+	"Conecta un mando para empezar a configurarlo."+
 	"Buscar mando"+
 	"Gestionar mando"+
 	"Conectado y listo para configurar."+
@@ -338,11 +348,13 @@ var textsEs = i18n.NewTexts(""+
 	[]uint16{
 		5,
 		9,
+		5,
+		44,
 		12,
 		14,
 		28,
 		21,
-		38,
+		36,
 		6,
 		21,
 		14,
@@ -366,7 +378,7 @@ var textsEs = i18n.NewTexts(""+
 		13,
 		28,
 		23,
-		47,
+		45,
 		12,
 		15,
 		34,
@@ -481,6 +493,20 @@ func ConnectionSection(cx *core.Scope) string { return For(cx).ConnectionSection
 
 // ConnectionSection is the package's ConnectionSection in the language of msgs.
 func (msgs Messages) ConnectionSection() string { return msgs.text(textConnectionSection) }
+
+// GamepadSection says "Gamepad"
+// in the language the app shows under cx.
+func GamepadSection(cx *core.Scope) string { return For(cx).GamepadSection() }
+
+// GamepadSection is the package's GamepadSection in the language of msgs.
+func (msgs Messages) GamepadSection() string { return msgs.text(textGamepadSection) }
+
+// GamepadSubtitle says "Check your controller status and connection."
+// in the language the app shows under cx.
+func GamepadSubtitle(cx *core.Scope) string { return For(cx).GamepadSubtitle() }
+
+// GamepadSubtitle is the package's GamepadSubtitle in the language of msgs.
+func (msgs Messages) GamepadSubtitle() string { return msgs.text(textGamepadSubtitle) }
 
 // Devices says "Devices"
 // in the language the app shows under cx.

@@ -47,6 +47,7 @@ type appScreen uint8
 
 const (
 	screenDashboard appScreen = iota
+	screenGamepad
 	screenConnection
 	screenSettings
 	screenLanguage
@@ -208,6 +209,13 @@ func (m *appModel) resumeScanning() {
 	if !m.scanning.Get() {
 		m.startScanning()
 	}
+}
+
+// openGamepad shows the gamepad status screen.
+func (m *appModel) openGamepad() {
+	m.stopScanning()
+	m.closeAccount()
+	m.screen.Set(screenGamepad)
 }
 
 // openConnection shows the connection screen and tries discovery when there is

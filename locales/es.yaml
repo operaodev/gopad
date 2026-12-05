@@ -1,10 +1,12 @@
 appName: GoPad
 connectionSection: Conexión
+gamepadSection: Mando
+gamepadSubtitle: Revisa el estado y la conexión de tu mando.
 devices: Dispositivos
 yourDevice: Tu dispositivo
 yourDeviceSubtitle: Gestiona el mando conectado.
 searchingDevices: Buscando dispositivos
-devicesPanelSubtitle: Busca y conecta un gamepad compatible.
+devicesPanelSubtitle: Busca y conecta un mando compatible.
 close: Cerrar
 bluetoothOff: Bluetooth desactivado
 settingsButton: Configuración
@@ -28,7 +30,7 @@ compatible: Compatible
 notCompatible: No compatible
 connectingBody: La conexión está en curso.
 noControllerTitle: Ningún mando conectado
-noControllerBody: Conecta un gamepad para empezar a configurarlo.
+noControllerBody: Conecta un mando para empezar a configurarlo.
 findController: Buscar mando
 manageController: Gestionar mando
 readyToConfigure: Conectado y listo para configurar.

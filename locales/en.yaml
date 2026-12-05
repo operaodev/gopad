@@ -1,5 +1,7 @@
 appName: GoPad
 connectionSection: Connection
+gamepadSection: Gamepad
+gamepadSubtitle: Check your controller status and connection.
 devices: Devices
 yourDevice: Your device
 yourDeviceSubtitle: Manage your connected controller.

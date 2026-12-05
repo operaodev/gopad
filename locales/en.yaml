@@ -1,0 +1,55 @@
+appName: GoPad
+connectionSection: Connection
+devices: Devices
+yourDevice: Your device
+yourDeviceSubtitle: Manage your connected controller.
+searchingDevices: Searching for devices
+devicesPanelSubtitle: Find and connect a compatible gamepad.
+close: Close
+bluetoothOff: Bluetooth off
+settingsButton: Settings
+sidebarCollapse: Collapse sidebar
+sidebarExpand: Expand sidebar
+settingsScreenTitle: Settings
+settingsScreenSubtitle: Manage your app preferences.
+back: Back
+availableSettings: Available settings
+languageTitle: Language
+languageBody: Choose the language GoPad uses.
+systemLanguage: System
+themeTitle: Theme
+themeBody: Choose between the light and dark appearance.
+themeDark: Dark
+themeLight: Light
+accountButton: Account
+accountTitle: Account
+accountBody: Profile settings are coming soon.
+compatible: Compatible
+notCompatible: Not compatible
+connectingBody: The connection is in progress.
+noControllerTitle: No controller connected
+noControllerBody: Connect a gamepad to start configuring it.
+findController: Find controller
+manageController: Manage controller
+readyToConfigure: Connected and ready to configure.
+settingsTitle: Controller settings
+settingsBody: Calibration, button mapping and profiles are coming in the next version.
+comingSoon: Coming soon
+nearbyDevices: Nearby devices
+searching: Searching for devices…
+scanAgain: Scan again
+noDevices: No devices found
+noDevicesHint: Turn on your controller and make sure Bluetooth is enabled.
+connect: Connect
+connecting: Connecting…
+connectingTo: Connecting to {name}…
+cancelConnect: Cancel connection
+canceling: Canceling…
+connectTo: Connect to {name}
+rejectedTitle: Connection rejected
+rejectedDetail: "{name} is not compatible with GoPad."
+connectFailedTitle: Could not connect
+scanFailedTitle: Bluetooth unavailable
+bluetoothOffDetail: Turn on Bluetooth and try again.
+connectedDetail: "{name} is ready."
+disconnect: Disconnect

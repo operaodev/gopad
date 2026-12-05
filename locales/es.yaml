@@ -1,0 +1,55 @@
+appName: GoPad
+connectionSection: Conexión
+devices: Dispositivos
+yourDevice: Tu dispositivo
+yourDeviceSubtitle: Gestiona el mando conectado.
+searchingDevices: Buscando dispositivos
+devicesPanelSubtitle: Busca y conecta un gamepad compatible.
+close: Cerrar
+bluetoothOff: Bluetooth desactivado
+settingsButton: Configuración
+sidebarCollapse: Contraer barra
+sidebarExpand: Expandir barra
+settingsScreenTitle: Configuración
+settingsScreenSubtitle: Gestiona las preferencias de la app.
+back: Volver
+availableSettings: Configuraciones disponibles
+languageTitle: Idioma
+languageBody: Elige el idioma que usa GoPad.
+systemLanguage: Sistema
+themeTitle: Tema
+themeBody: Elige entre la apariencia clara y oscura.
+themeDark: Oscuro
+themeLight: Claro
+accountButton: Cuenta
+accountTitle: Cuenta
+accountBody: La configuración del perfil llegará próximamente.
+compatible: Compatible
+notCompatible: No compatible
+connectingBody: La conexión está en curso.
+noControllerTitle: Ningún mando conectado
+noControllerBody: Conecta un gamepad para empezar a configurarlo.
+findController: Buscar mando
+manageController: Gestionar mando
+readyToConfigure: Conectado y listo para configurar.
+settingsTitle: Configuración del mando
+settingsBody: La calibración, el mapeo de botones y los perfiles llegarán en la próxima versión.
+comingSoon: Próximamente
+nearbyDevices: Dispositivos cercanos
+searching: Buscando dispositivos…
+scanAgain: Buscar de nuevo
+noDevices: No se encontraron dispositivos
+noDevicesHint: Enciende tu control y asegúrate de que el Bluetooth esté activado.
+connect: Conectar
+connecting: Conectando…
+connectingTo: Conectando con {name}…
+cancelConnect: Cancelar conexión
+canceling: Cancelando…
+connectTo: Conectar a {name}
+rejectedTitle: Conexión rechazada
+rejectedDetail: "{name} no es compatible con GoPad."
+connectFailedTitle: No se pudo conectar
+scanFailedTitle: Bluetooth no disponible
+bluetoothOffDetail: Activa el Bluetooth e inténtalo de nuevo.
+connectedDetail: "{name} está listo."
+disconnect: Desconectar

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -18,6 +19,8 @@ type fakeDeviceService struct {
 	devices          []services.Device
 	scanErr          error
 	connectErrs      map[string]error
+	protocolCaps     services.ControllerCapabilities
+	protocolErr      error
 	onDevicesChanged func([]services.Device)
 	onConnected      func(services.Device)
 	onDisconnected   func(services.Device)
@@ -124,7 +127,83 @@ func (f *fakeDeviceService) Disconnect() error {
 
 func (f *fakeDeviceService) CancelConnect() {}
 
+func (f *fakeDeviceService) OpenProtocol(context.Context) (services.ProtocolSession, error) {
+	f.mu.Lock()
+	caps := f.protocolCaps
+	err := f.protocolErr
+	f.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if caps.Protocol == "" {
+		caps = defaultControllerCapabilities()
+	}
+	return &fakeProtocolSession{capabilities: caps}, nil
+}
+
 func (f *fakeDeviceService) Close() error { return nil }
+
+// fakeProtocolSession answers the protocol API without a controller.
+type fakeProtocolSession struct {
+	mu           sync.Mutex
+	capabilities services.ControllerCapabilities
+	config       *services.ControllerConfig
+	applied      []services.ControllerConfig
+	closed       bool
+}
+
+func (s *fakeProtocolSession) Capabilities(context.Context) (*services.ControllerCapabilities, error) {
+	caps := s.capabilities
+	return &caps, nil
+}
+
+func (s *fakeProtocolSession) ReadConfig(context.Context) (*services.ControllerConfig, error) {
+	if s.config != nil {
+		return s.config, nil
+	}
+	return &services.ControllerConfig{}, nil
+}
+
+func (s *fakeProtocolSession) ApplyConfig(_ context.Context, cfg services.ControllerConfig) error {
+	s.mu.Lock()
+	s.applied = append(s.applied, cfg)
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *fakeProtocolSession) Close() error {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	return nil
+}
+
+func defaultControllerCapabilities() services.ControllerCapabilities {
+	return services.ControllerCapabilities{
+		Protocol:        services.ProtocolKeyLinker,
+		VID:             "1006",
+		PID:             "2013",
+		Model:           6,
+		Version:         "1.13",
+		FirmwareChecked: true,
+		FirmwareLatest:  "1.05",
+		FirmwareUpdated: true,
+		JoystickLeft:    true,
+		JoystickRight:   true,
+		Joystick3D:      true,
+		TriggerLeft:     true,
+		TriggerRight:    true,
+		Buttons:         []services.KeyCode{0x01, 0x02, 0x03, 0x04, 0x05},
+		ChangeKey:       true,
+		MotorCount:      4,
+		MacroSlots:      6,
+		MacroNames:      []string{"M1", "M2", "M3", "M4", "M5", "M6"},
+		LightZones:      1,
+		Turbo:           true,
+		TurboKeys:       []services.KeyCode{0x01, 0x02},
+		Gyroscope:       true,
+	}
+}
 
 func (f *fakeDeviceService) lastConnectAddress() string {
 	f.mu.Lock()
@@ -228,6 +307,42 @@ func TestGamepadSectionShowsBluetoothOff(t *testing.T) {
 	app.WaitFor("id:home-bluetooth-off", time.Second)
 	if title := app.Find("id:home-bluetooth-off-title").Text; !strings.Contains(strings.ToLower(title), "bluetooth") {
 		t.Fatalf("gamepad Bluetooth title = %q, want Bluetooth", title)
+	}
+}
+
+func TestGamepadSectionShowsCapabilities(t *testing.T) {
+	service := &fakeDeviceService{devices: []services.Device{
+		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+	}}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("text:KeyLinker Pad", time.Second)
+	app.Press("label:Connect to KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	checks := map[string]string{
+		"protocol":        "KeyLinker",
+		"vid":             "1006",
+		"pid":             "2013",
+		"model":           "6",
+		"version":         "1.13",
+		"firmware-status": "Yes",
+		"firmware-latest": "1.05",
+		"joysticks":       "L + R + 3D",
+		"triggers":        "L + R",
+		"buttons":         "5 · remap",
+		"motors":          "4",
+		"macros":          "6 · M1, M2, M3, M4, M5, M6",
+		"turbo":           "Yes",
+		"gyroscope":       "Yes",
+	}
+	for name, want := range checks {
+		got := app.Find("id:gamepad-capability-" + name + "-value").Text
+		if got != want {
+			t.Fatalf("%s capability = %q, want %q", name, got, want)
+		}
 	}
 }
 
@@ -600,6 +715,30 @@ func TestScreenshotNarrow(t *testing.T) {
 	app.Resize(390, 844)
 	app.WaitForGone("id:sidebar-devices-label", time.Second)
 	app.Screenshot("en/connection-narrow")
+}
+
+// TestScreenshotGamepadConnected saves the feature grid wide and narrow.
+func TestScreenshotGamepadConnected(t *testing.T) {
+	service := &fakeDeviceService{devices: []services.Device{
+		{Identifier: "Gamepad2", Address: "AA:BB:CC:DD:EE:FF", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+	}}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("text:Gamepad2", time.Second)
+	app.Press("label:Connect to Gamepad2")
+	app.WaitFor("id:connected", time.Second)
+
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Screenshot("en/gamepad-connected")
+
+	app.Resize(700, 760)
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Screenshot("en/gamepad-connected-medium")
+
+	app.Resize(390, 844)
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Screenshot("en/gamepad-connected-narrow")
 }
 
 // TestScreenshotBluetoothOff saves the connection screen with Bluetooth off.

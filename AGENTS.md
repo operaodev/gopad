@@ -38,7 +38,7 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | `app.go` | Entry point: sets the theme and starts the app model in a 980×760 window. |
 | `appmodel.go` | Shared `appModel`: signals, screens, scanning/connection lifecycle, language and theme persistence. |
 | `home.go` | App shell: sidebar, sidebar items/toggle and `mainContent` switch. |
-| `gamepad.go` | Gamepad section: sidebar entry, status screen and connected/off icon. |
+| `gamepad.go` | Gamepad section: sidebar entry, status screen, feature grid and connected/off icon. |
 | `dashboard.go` | Dashboard: connected controller, empty state and Bluetooth-off state. |
 | `connection.go` | Connection screen: connected controller, nearby devices list and scan action. |
 | `settings.go` | Settings, language and theme screens, plus shared settings rows/options. |
@@ -49,6 +49,8 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | `icons.go` | Custom `gamepad-off` SVG. |
 | `locales/` | `en.yaml`, `es.yaml` and generated `catalog_gen.go`. |
 | `services/` | Bluetooth device service (`DeviceService`, `Device`, protocol detection). |
+| `services/protocolservice.go` | Protocol registry, capabilities/config types and session factory. |
+| `services/keylinker.go` | KeyLinker (GoLinker) transport and protocol session. |
 | `ui_test.go` | UI tests, fake device service and screenshot tests. |
 | `app_test.go` | `TestMain`, required for platform target tests. |
 
@@ -94,13 +96,18 @@ Never edit `locales/catalog_gen.go` by hand; it is generated. Keep Spanish and E
 - `Connect` blocks; `CancelConnect` is asynchronous and does not wait for `Connect`.
 - `Close` is final and releases adapters/peripherals.
 - Callbacks run outside the service lock (on SimpleBLE's event goroutine). Keep them short and hand work to the app via `cx.Post`.
+- `OpenProtocol` selects a `ProtocolSession` from the connected device's detected protocol. Register new protocols in `protocolOpeners`; never branch on protocols inside existing sessions.
+- `ControllerConfig` uses nil sections to mean "leave unchanged"; `ApplyConfig` writes only non-nil sections and already includes macros.
+- Firmware checks live in `golinker.CheckFirmware` / `FetchFirmware`; `services` only maps the result into `ControllerCapabilities`.
+- The Gamepad screen reads `ControllerCapabilities` asynchronously after connecting and renders a 3/2/1 responsive grid: protocol first, then VID, PID, model, firmware, update status and the controller features.
 
 The app depends on the `deviceConnector` interface in `appmodel.go`, not the concrete service, so tests use `fakeDeviceService` from `ui_test.go`. Keep that interface in sync when adding methods used by the UI.
 
 ### Testing the service
 
 - Unit tests that do not touch hardware live in `services/deviceservice_test.go`.
-- `TestConnectFirstCompatibleDevice` needs a real Bluetooth adapter and a compatible controller; it is not automatically skipped.
+- `TestConnectFirstCompatibleDevice` needs a real Bluetooth adapter and a compatible controller; it skips when none is found.
+- `TestProtocolHardware` exercises capabilities and configuration against real hardware. Run it with `GOPAD_PROTOCOL_HARDWARE=1`; it also skips when no compatible controller is found.
 - `go tool nsgo test` runs the headless suite. Run target UI tests separately with `-target`.
 
 ## Change checklist

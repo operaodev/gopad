@@ -2,6 +2,28 @@ appName: GoPad
 connectionSection: Connection
 gamepadSection: Gamepad
 gamepadSubtitle: Check your controller status and connection.
+protocolLabel: Protocol
+capabilitiesVid: VID
+capabilitiesPid: PID
+capabilitiesModel: Model
+capabilitiesVersion: Firmware
+capabilitiesFirmwareStatus: Updated
+capabilitiesFirmwareLatest: Latest published
+capabilitiesJoysticks: Joysticks
+capabilitiesTriggers: Triggers
+capabilitiesButtons: Buttons
+capabilitiesMotors: Motors
+capabilitiesMacros: Macros
+capabilitiesLights: Lights
+capabilitiesTurbo: Turbo
+capabilitiesGyroscope: Gyroscope
+capabilitiesEQ: EQ
+capabilitiesNFC: NFC
+capabilitiesRemap: remap
+capabilitiesLoading: Reading controller…
+capabilitiesUnavailable: Could not read the controller.
+commonYes: "Yes"
+commonNo: "No"
 devices: Devices
 yourDevice: Your device
 yourDeviceSubtitle: Manage your connected controller.
@@ -32,7 +54,7 @@ connectingBody: The connection is in progress.
 noControllerTitle: No controller connected
 noControllerBody: Connect a gamepad to start configuring it.
 findController: Find controller
-manageController: Manage controller
+manageController: Configure
 readyToConfigure: Connected and ready to configure.
 settingsTitle: Controller settings
 settingsBody: Calibration, button mapping and profiles are coming in the next version.

@@ -112,7 +112,7 @@ func (m *appModel) pageHeader(h pageHeader) core.Node {
 			OnPress:   func(core.PressEvent) { h.back() },
 			Children:  []core.Node{core.Icon{Class: "size-4", SVG: lucide.ArrowLeft()}},
 		},
-		core.View{Class: "flex min-w-0 flex-col gap-0.5", Children: []core.Node{
+		core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
 			core.Text{
 				TestID:      h.titleTestID,
 				Class:       "text-xl font-semibold tracking-tight text-[#1b2838] dark:text-[#c6d4df]",

@@ -2,6 +2,28 @@ appName: GoPad
 connectionSection: Conexión
 gamepadSection: Mando
 gamepadSubtitle: Revisa el estado y la conexión de tu mando.
+protocolLabel: Protocolo
+capabilitiesVid: VID
+capabilitiesPid: PID
+capabilitiesModel: Modelo
+capabilitiesVersion: Firmware
+capabilitiesFirmwareStatus: Actualizado
+capabilitiesFirmwareLatest: Última publicada
+capabilitiesJoysticks: Joysticks
+capabilitiesTriggers: Gatillos
+capabilitiesButtons: Botones
+capabilitiesMotors: Motores
+capabilitiesMacros: Macros
+capabilitiesLights: Luces
+capabilitiesTurbo: Turbo
+capabilitiesGyroscope: Giroscopio
+capabilitiesEQ: EQ
+capabilitiesNFC: NFC
+capabilitiesRemap: reasignar
+capabilitiesLoading: Leyendo mando…
+capabilitiesUnavailable: No se pudo leer el mando.
+commonYes: "Sí"
+commonNo: "No"
 devices: Dispositivos
 yourDevice: Tu dispositivo
 yourDeviceSubtitle: Gestiona el mando conectado.
@@ -32,7 +54,7 @@ connectingBody: La conexión está en curso.
 noControllerTitle: Ningún mando conectado
 noControllerBody: Conecta un mando para empezar a configurarlo.
 findController: Buscar mando
-manageController: Gestionar mando
+manageController: Configurar
 readyToConfigure: Conectado y listo para configurar.
 settingsTitle: Configuración del mando
 settingsBody: La calibración, el mapeo de botones y los perfiles llegarán en la próxima versión.

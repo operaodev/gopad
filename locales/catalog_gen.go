@@ -69,6 +69,28 @@ const (
 	textConnectionSection
 	textGamepadSection
 	textGamepadSubtitle
+	textProtocolLabel
+	textCapabilitiesVid
+	textCapabilitiesPid
+	textCapabilitiesModel
+	textCapabilitiesVersion
+	textCapabilitiesFirmwareStatus
+	textCapabilitiesFirmwareLatest
+	textCapabilitiesJoysticks
+	textCapabilitiesTriggers
+	textCapabilitiesButtons
+	textCapabilitiesMotors
+	textCapabilitiesMacros
+	textCapabilitiesLights
+	textCapabilitiesTurbo
+	textCapabilitiesGyroscope
+	textCapabilitiesEQ
+	textCapabilitiesNFC
+	textCapabilitiesRemap
+	textCapabilitiesLoading
+	textCapabilitiesUnavailable
+	textCommonYes
+	textCommonNo
 	textDevices
 	textYourDevice
 	textYourDeviceSubtitle
@@ -128,6 +150,28 @@ var keyOfText = [numTexts]string{
 	"connectionSection",
 	"gamepadSection",
 	"gamepadSubtitle",
+	"protocolLabel",
+	"capabilitiesVid",
+	"capabilitiesPid",
+	"capabilitiesModel",
+	"capabilitiesVersion",
+	"capabilitiesFirmwareStatus",
+	"capabilitiesFirmwareLatest",
+	"capabilitiesJoysticks",
+	"capabilitiesTriggers",
+	"capabilitiesButtons",
+	"capabilitiesMotors",
+	"capabilitiesMacros",
+	"capabilitiesLights",
+	"capabilitiesTurbo",
+	"capabilitiesGyroscope",
+	"capabilitiesEQ",
+	"capabilitiesNFC",
+	"capabilitiesRemap",
+	"capabilitiesLoading",
+	"capabilitiesUnavailable",
+	"commonYes",
+	"commonNo",
 	"devices",
 	"yourDevice",
 	"yourDeviceSubtitle",
@@ -185,6 +229,28 @@ var textsEn = i18n.NewTexts(""+
 	"Connection"+
 	"Gamepad"+
 	"Check your controller status and connection."+
+	"Protocol"+
+	"VID"+
+	"PID"+
+	"Model"+
+	"Firmware"+
+	"Updated"+
+	"Latest published"+
+	"Joysticks"+
+	"Triggers"+
+	"Buttons"+
+	"Motors"+
+	"Macros"+
+	"Lights"+
+	"Turbo"+
+	"Gyroscope"+
+	"EQ"+
+	"NFC"+
+	"remap"+
+	"Reading controller…"+
+	"Could not read the controller."+
+	"Yes"+
+	"No"+
 	"Devices"+
 	"Your device"+
 	"Manage your connected controller."+
@@ -215,7 +281,7 @@ var textsEn = i18n.NewTexts(""+
 	"No controller connected"+
 	"Connect a gamepad to start configuring it."+
 	"Find controller"+
-	"Manage controller"+
+	"Configure"+
 	"Connected and ready to configure."+
 	"Controller settings"+
 	"Calibration, button mapping and profiles are coming in the next version."+
@@ -239,6 +305,28 @@ var textsEn = i18n.NewTexts(""+
 		10,
 		7,
 		44,
+		8,
+		3,
+		3,
+		5,
+		8,
+		7,
+		16,
+		9,
+		8,
+		7,
+		6,
+		6,
+		6,
+		5,
+		9,
+		2,
+		3,
+		5,
+		21,
+		30,
+		3,
+		2,
 		7,
 		11,
 		33,
@@ -269,7 +357,7 @@ var textsEn = i18n.NewTexts(""+
 		23,
 		42,
 		15,
-		17,
+		9,
 		33,
 		19,
 		72,
@@ -296,6 +384,28 @@ var textsEs = i18n.NewTexts(""+
 	"Conexión"+
 	"Mando"+
 	"Revisa el estado y la conexión de tu mando."+
+	"Protocolo"+
+	"VID"+
+	"PID"+
+	"Modelo"+
+	"Firmware"+
+	"Actualizado"+
+	"Última publicada"+
+	"Joysticks"+
+	"Gatillos"+
+	"Botones"+
+	"Motores"+
+	"Macros"+
+	"Luces"+
+	"Turbo"+
+	"Giroscopio"+
+	"EQ"+
+	"NFC"+
+	"reasignar"+
+	"Leyendo mando…"+
+	"No se pudo leer el mando."+
+	"Sí"+
+	"No"+
 	"Dispositivos"+
 	"Tu dispositivo"+
 	"Gestiona el mando conectado."+
@@ -326,7 +436,7 @@ var textsEs = i18n.NewTexts(""+
 	"Ningún mando conectado"+
 	"Conecta un mando para empezar a configurarlo."+
 	"Buscar mando"+
-	"Gestionar mando"+
+	"Configurar"+
 	"Conectado y listo para configurar."+
 	"Configuración del mando"+
 	"La calibración, el mapeo de botones y los perfiles llegarán en la próxima versión."+
@@ -350,6 +460,28 @@ var textsEs = i18n.NewTexts(""+
 		9,
 		5,
 		44,
+		9,
+		3,
+		3,
+		6,
+		8,
+		11,
+		17,
+		9,
+		8,
+		7,
+		7,
+		6,
+		5,
+		5,
+		10,
+		2,
+		3,
+		9,
+		16,
+		25,
+		3,
+		2,
 		12,
 		14,
 		28,
@@ -380,7 +512,7 @@ var textsEs = i18n.NewTexts(""+
 		23,
 		45,
 		12,
-		15,
+		10,
 		34,
 		24,
 		86,
@@ -507,6 +639,164 @@ func GamepadSubtitle(cx *core.Scope) string { return For(cx).GamepadSubtitle() }
 
 // GamepadSubtitle is the package's GamepadSubtitle in the language of msgs.
 func (msgs Messages) GamepadSubtitle() string { return msgs.text(textGamepadSubtitle) }
+
+// ProtocolLabel says "Protocol"
+// in the language the app shows under cx.
+func ProtocolLabel(cx *core.Scope) string { return For(cx).ProtocolLabel() }
+
+// ProtocolLabel is the package's ProtocolLabel in the language of msgs.
+func (msgs Messages) ProtocolLabel() string { return msgs.text(textProtocolLabel) }
+
+// CapabilitiesVid says "VID"
+// in the language the app shows under cx.
+func CapabilitiesVid(cx *core.Scope) string { return For(cx).CapabilitiesVid() }
+
+// CapabilitiesVid is the package's CapabilitiesVid in the language of msgs.
+func (msgs Messages) CapabilitiesVid() string { return msgs.text(textCapabilitiesVid) }
+
+// CapabilitiesPid says "PID"
+// in the language the app shows under cx.
+func CapabilitiesPid(cx *core.Scope) string { return For(cx).CapabilitiesPid() }
+
+// CapabilitiesPid is the package's CapabilitiesPid in the language of msgs.
+func (msgs Messages) CapabilitiesPid() string { return msgs.text(textCapabilitiesPid) }
+
+// CapabilitiesModel says "Model"
+// in the language the app shows under cx.
+func CapabilitiesModel(cx *core.Scope) string { return For(cx).CapabilitiesModel() }
+
+// CapabilitiesModel is the package's CapabilitiesModel in the language of msgs.
+func (msgs Messages) CapabilitiesModel() string { return msgs.text(textCapabilitiesModel) }
+
+// CapabilitiesVersion says "Firmware"
+// in the language the app shows under cx.
+func CapabilitiesVersion(cx *core.Scope) string { return For(cx).CapabilitiesVersion() }
+
+// CapabilitiesVersion is the package's CapabilitiesVersion in the language of msgs.
+func (msgs Messages) CapabilitiesVersion() string { return msgs.text(textCapabilitiesVersion) }
+
+// CapabilitiesFirmwareStatus says "Updated"
+// in the language the app shows under cx.
+func CapabilitiesFirmwareStatus(cx *core.Scope) string { return For(cx).CapabilitiesFirmwareStatus() }
+
+// CapabilitiesFirmwareStatus is the package's CapabilitiesFirmwareStatus in the language of msgs.
+func (msgs Messages) CapabilitiesFirmwareStatus() string {
+	return msgs.text(textCapabilitiesFirmwareStatus)
+}
+
+// CapabilitiesFirmwareLatest says "Latest published"
+// in the language the app shows under cx.
+func CapabilitiesFirmwareLatest(cx *core.Scope) string { return For(cx).CapabilitiesFirmwareLatest() }
+
+// CapabilitiesFirmwareLatest is the package's CapabilitiesFirmwareLatest in the language of msgs.
+func (msgs Messages) CapabilitiesFirmwareLatest() string {
+	return msgs.text(textCapabilitiesFirmwareLatest)
+}
+
+// CapabilitiesJoysticks says "Joysticks"
+// in the language the app shows under cx.
+func CapabilitiesJoysticks(cx *core.Scope) string { return For(cx).CapabilitiesJoysticks() }
+
+// CapabilitiesJoysticks is the package's CapabilitiesJoysticks in the language of msgs.
+func (msgs Messages) CapabilitiesJoysticks() string { return msgs.text(textCapabilitiesJoysticks) }
+
+// CapabilitiesTriggers says "Triggers"
+// in the language the app shows under cx.
+func CapabilitiesTriggers(cx *core.Scope) string { return For(cx).CapabilitiesTriggers() }
+
+// CapabilitiesTriggers is the package's CapabilitiesTriggers in the language of msgs.
+func (msgs Messages) CapabilitiesTriggers() string { return msgs.text(textCapabilitiesTriggers) }
+
+// CapabilitiesButtons says "Buttons"
+// in the language the app shows under cx.
+func CapabilitiesButtons(cx *core.Scope) string { return For(cx).CapabilitiesButtons() }
+
+// CapabilitiesButtons is the package's CapabilitiesButtons in the language of msgs.
+func (msgs Messages) CapabilitiesButtons() string { return msgs.text(textCapabilitiesButtons) }
+
+// CapabilitiesMotors says "Motors"
+// in the language the app shows under cx.
+func CapabilitiesMotors(cx *core.Scope) string { return For(cx).CapabilitiesMotors() }
+
+// CapabilitiesMotors is the package's CapabilitiesMotors in the language of msgs.
+func (msgs Messages) CapabilitiesMotors() string { return msgs.text(textCapabilitiesMotors) }
+
+// CapabilitiesMacros says "Macros"
+// in the language the app shows under cx.
+func CapabilitiesMacros(cx *core.Scope) string { return For(cx).CapabilitiesMacros() }
+
+// CapabilitiesMacros is the package's CapabilitiesMacros in the language of msgs.
+func (msgs Messages) CapabilitiesMacros() string { return msgs.text(textCapabilitiesMacros) }
+
+// CapabilitiesLights says "Lights"
+// in the language the app shows under cx.
+func CapabilitiesLights(cx *core.Scope) string { return For(cx).CapabilitiesLights() }
+
+// CapabilitiesLights is the package's CapabilitiesLights in the language of msgs.
+func (msgs Messages) CapabilitiesLights() string { return msgs.text(textCapabilitiesLights) }
+
+// CapabilitiesTurbo says "Turbo"
+// in the language the app shows under cx.
+func CapabilitiesTurbo(cx *core.Scope) string { return For(cx).CapabilitiesTurbo() }
+
+// CapabilitiesTurbo is the package's CapabilitiesTurbo in the language of msgs.
+func (msgs Messages) CapabilitiesTurbo() string { return msgs.text(textCapabilitiesTurbo) }
+
+// CapabilitiesGyroscope says "Gyroscope"
+// in the language the app shows under cx.
+func CapabilitiesGyroscope(cx *core.Scope) string { return For(cx).CapabilitiesGyroscope() }
+
+// CapabilitiesGyroscope is the package's CapabilitiesGyroscope in the language of msgs.
+func (msgs Messages) CapabilitiesGyroscope() string { return msgs.text(textCapabilitiesGyroscope) }
+
+// CapabilitiesEQ says "EQ"
+// in the language the app shows under cx.
+func CapabilitiesEQ(cx *core.Scope) string { return For(cx).CapabilitiesEQ() }
+
+// CapabilitiesEQ is the package's CapabilitiesEQ in the language of msgs.
+func (msgs Messages) CapabilitiesEQ() string { return msgs.text(textCapabilitiesEQ) }
+
+// CapabilitiesNFC says "NFC"
+// in the language the app shows under cx.
+func CapabilitiesNFC(cx *core.Scope) string { return For(cx).CapabilitiesNFC() }
+
+// CapabilitiesNFC is the package's CapabilitiesNFC in the language of msgs.
+func (msgs Messages) CapabilitiesNFC() string { return msgs.text(textCapabilitiesNFC) }
+
+// CapabilitiesRemap says "remap"
+// in the language the app shows under cx.
+func CapabilitiesRemap(cx *core.Scope) string { return For(cx).CapabilitiesRemap() }
+
+// CapabilitiesRemap is the package's CapabilitiesRemap in the language of msgs.
+func (msgs Messages) CapabilitiesRemap() string { return msgs.text(textCapabilitiesRemap) }
+
+// CapabilitiesLoading says "Reading controller…"
+// in the language the app shows under cx.
+func CapabilitiesLoading(cx *core.Scope) string { return For(cx).CapabilitiesLoading() }
+
+// CapabilitiesLoading is the package's CapabilitiesLoading in the language of msgs.
+func (msgs Messages) CapabilitiesLoading() string { return msgs.text(textCapabilitiesLoading) }
+
+// CapabilitiesUnavailable says "Could not read the controller."
+// in the language the app shows under cx.
+func CapabilitiesUnavailable(cx *core.Scope) string { return For(cx).CapabilitiesUnavailable() }
+
+// CapabilitiesUnavailable is the package's CapabilitiesUnavailable in the language of msgs.
+func (msgs Messages) CapabilitiesUnavailable() string { return msgs.text(textCapabilitiesUnavailable) }
+
+// CommonYes says "Yes"
+// in the language the app shows under cx.
+func CommonYes(cx *core.Scope) string { return For(cx).CommonYes() }
+
+// CommonYes is the package's CommonYes in the language of msgs.
+func (msgs Messages) CommonYes() string { return msgs.text(textCommonYes) }
+
+// CommonNo says "No"
+// in the language the app shows under cx.
+func CommonNo(cx *core.Scope) string { return For(cx).CommonNo() }
+
+// CommonNo is the package's CommonNo in the language of msgs.
+func (msgs Messages) CommonNo() string { return msgs.text(textCommonNo) }
 
 // Devices says "Devices"
 // in the language the app shows under cx.
@@ -718,7 +1008,7 @@ func FindController(cx *core.Scope) string { return For(cx).FindController() }
 // FindController is the package's FindController in the language of msgs.
 func (msgs Messages) FindController() string { return msgs.text(textFindController) }
 
-// ManageController says "Manage controller"
+// ManageController says "Configure"
 // in the language the app shows under cx.
 func ManageController(cx *core.Scope) string { return For(cx).ManageController() }
 

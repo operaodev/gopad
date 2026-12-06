@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/operaodev/gopad/locales"
@@ -22,6 +24,7 @@ type deviceConnector interface {
 	Connect(string) error
 	CancelConnect()
 	Disconnect() error
+	OpenProtocol(context.Context) (services.ProtocolSession, error)
 	Close() error
 }
 
@@ -73,6 +76,13 @@ type appModel struct {
 	language    *core.Signal[string]
 	themeMode   *core.Signal[string]
 	sidebarOpen *core.Signal[bool]
+
+	protocol            services.ProtocolSession
+	capabilities        *core.Signal[*services.ControllerCapabilities]
+	capabilitiesLoading *core.Signal[bool]
+	capabilitiesError   *core.Signal[string]
+	capabilitiesToken   uint64
+
 	// manualDisconnect suppresses the service's disconnected callback while
 	// an explicit Disconnect is handled by the button that asked for it.
 	manualDisconnect bool
@@ -105,6 +115,10 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		language:    core.NewSignal(cx, savedLanguage),
 		themeMode:   core.NewSignal(cx, savedTheme),
 		sidebarOpen: core.NewSignal(cx, true),
+
+		capabilities:        core.NewSignal(cx, &services.ControllerCapabilities{}),
+		capabilitiesLoading: core.NewSignal(cx, false),
+		capabilitiesError:   core.NewSignal(cx, ""),
 	}
 
 	service.SetOnDevicesChanged(func(list []services.Device) {
@@ -121,6 +135,7 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			m.canceling.Set(false)
 			m.scanning.Set(false)
 			m.notice.Set(notice{})
+			m.loadCapabilities()
 		})
 	})
 	service.SetOnDisconnected(func(device services.Device) {
@@ -134,6 +149,7 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			m.connected.Set(services.Device{})
 			m.connecting.Set(services.Device{})
 			m.canceling.Set(false)
+			m.resetCapabilities()
 			m.resumeScanning()
 		})
 	})
@@ -155,7 +171,10 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			}
 		})
 	})
-	cx.Cleanup(func() { _ = service.Close() })
+	cx.Cleanup(func() {
+		m.resetCapabilities()
+		_ = service.Close()
+	})
 
 	m.startScanning()
 	return m
@@ -196,6 +215,69 @@ func (m *appModel) stopScanning() {
 	}
 	m.scanning.Set(false)
 	go func() { _ = m.service.StopScan() }()
+}
+
+// loadCapabilities opens the protocol session for the connected controller and
+// reads what it supports without blocking the UI.
+func (m *appModel) loadCapabilities() {
+	m.closeProtocol()
+	m.capabilitiesToken++
+	token := m.capabilitiesToken
+	m.capabilities.Set(&services.ControllerCapabilities{})
+	m.capabilitiesError.Set("")
+	m.capabilitiesLoading.Set(true)
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+
+		session, err := m.service.OpenProtocol(ctx)
+		if err != nil {
+			m.cx.Post(func() {
+				if token != m.capabilitiesToken {
+					return
+				}
+				m.capabilitiesLoading.Set(false)
+				m.capabilitiesError.Set(err.Error())
+			})
+			return
+		}
+
+		caps, err := session.Capabilities(ctx)
+		m.cx.Post(func() {
+			if token != m.capabilitiesToken || !hasDevice(m.connected.Get()) {
+				_ = session.Close()
+				return
+			}
+			m.capabilitiesLoading.Set(false)
+			if err != nil {
+				m.capabilitiesError.Set(err.Error())
+				_ = session.Close()
+				return
+			}
+			m.protocol = session
+			m.capabilities.Set(caps)
+		})
+	}()
+}
+
+// resetCapabilities closes the protocol session and clears the controller
+// feature state.
+func (m *appModel) resetCapabilities() {
+	m.capabilitiesToken++
+	m.closeProtocol()
+	m.capabilities.Set(&services.ControllerCapabilities{})
+	m.capabilitiesLoading.Set(false)
+	m.capabilitiesError.Set("")
+}
+
+// closeProtocol closes the active configuration session, if any.
+func (m *appModel) closeProtocol() {
+	if m.protocol == nil {
+		return
+	}
+	_ = m.protocol.Close()
+	m.protocol = nil
 }
 
 // resumeScanning scans only while the connection screen is visible, Bluetooth
@@ -401,6 +483,7 @@ func (m *appModel) disconnectDevice() {
 			m.connected.Set(services.Device{})
 			m.connecting.Set(services.Device{})
 			m.canceling.Set(false)
+			m.resetCapabilities()
 			m.resumeScanning()
 		})
 	}()

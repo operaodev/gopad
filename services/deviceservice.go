@@ -126,6 +126,9 @@ type DeviceService struct {
 	// connectCanceled asks the in-flight Connect to abort. It is separate
 	// from connectMu because CancelConnect must not wait for Connect.
 	connectCanceled bool
+
+	protocolMu sync.Mutex
+	protocol   ProtocolSession
 }
 
 // NewDeviceService creates an idle service. Call Enable before scanning.
@@ -618,6 +621,14 @@ func (s *DeviceService) emitConnected(device Device) {
 }
 
 func (s *DeviceService) emitDisconnected(device Device) {
+	s.protocolMu.Lock()
+	session := s.protocol
+	s.protocol = nil
+	s.protocolMu.Unlock()
+	if session != nil {
+		go func() { _ = session.Close() }()
+	}
+
 	s.mu.RLock()
 	fn := s.onDisc
 	s.mu.RUnlock()
@@ -680,6 +691,7 @@ func (s *DeviceService) Close() error {
 	s.devices = make(map[string]*trackedDevice)
 	s.mu.Unlock()
 
+	s.closeProtocol()
 	if connected != nil && connected.peripheral != nil {
 		_ = connected.peripheral.Disconnect()
 	}

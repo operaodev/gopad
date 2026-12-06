@@ -163,6 +163,54 @@ BluetoothEnabled() bool
 ConnectedDevice() (Device, bool)
 ```
 
+## Protocol sessions
+
+Once a controller is connected, `OpenProtocol` selects a session from its detected `Protocol`:
+
+```go
+session, err := service.OpenProtocol(ctx)
+defer session.Close()
+```
+
+```go
+type ProtocolSession interface {
+	Capabilities(ctx context.Context) (*ControllerCapabilities, error)
+	ReadConfig(ctx context.Context) (*ControllerConfig, error)
+	ApplyConfig(ctx context.Context, cfg ControllerConfig) error
+	Close() error
+}
+```
+
+The registry lives in `protocolservice.go`:
+
+```go
+var protocolOpeners = map[Protocol]protocolOpener{
+	ProtocolKeyLinker: openKeyLinkerProtocol,
+}
+```
+
+Adding a protocol means adding its constant, an opener and a `ProtocolSession` implementation. Existing sessions do not change.
+
+`ControllerCapabilities` summarizes what the controller exposes: model, firmware, joysticks, triggers, buttons, motors, macro slots and names, light zones, turbo, gyroscope, EQ and NFC. It also carries the controller's `VID`/`PID` and a best-effort firmware update status from the KeyLinker product service.
+
+`ControllerConfig` uses nil sections to mean **leave unchanged**:
+
+```go
+type ControllerConfig struct {
+	Buttons  *ButtonMappings
+	Sticks   *StickSettings
+	Triggers *TriggerSettings
+	Turbo    *TurboSettings
+	Motors   *MotorConfig
+	Lights   []Light
+	Macros   []Macro
+}
+```
+
+`ApplyConfig` writes only the non-nil sections and includes **macros** from the start. For sticks, triggers and turbo it reads the current settings first to preserve firmware bytes that are not decoded yet. Macro writes reuse the controller's macro layout.
+
+The KeyLinker implementation lives in `keylinker.go` and adapts SimpleBLE characteristics to GoLinker's transport. It subscribes to notifications, writes encrypted frames, and closes the session on disconnect without owning the BLE connection.
+
 ## Errors
 
 | Error | Meaning |
@@ -205,7 +253,13 @@ go tool nsgo test -run 'TestDetectProtocol|TestDeviceGetProtocol|TestSortDevices
 
 `deviceservice_test.go` covers protocol detection, device sorting, Bluetooth state notifications and early rejection of unknown protocols.
 
-`TestConnectFirstCompatibleDevice` is a **hardware test**: it needs a working Bluetooth adapter and a compatible controller. It scans, connects and disconnects against real hardware. Run it only on a machine with the appropriate device.
+`TestConnectFirstCompatibleDevice` is a **hardware test**: it needs a working Bluetooth adapter and a compatible controller. It scans, connects and disconnects against real hardware, and skips when no compatible device is found.
+
+`TestProtocolHardware` is opt-in: it opens the protocol session, reads capabilities and configuration, and checks a no-op `ApplyConfig`. Run it with:
+
+```sh
+GOPAD_PROTOCOL_HARDWARE=1 go test ./services -run TestProtocolHardware -v
+```
 
 ## Files
 

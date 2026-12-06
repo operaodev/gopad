@@ -119,7 +119,7 @@ func TestConnectFirstCompatibleDevice(t *testing.T) {
 
 	device, ok := waitForCompatibleDevice(service, 15*time.Second)
 	if !ok {
-		t.Fatal("no bluetooth device with a known protocol found")
+		t.Skip("no bluetooth device with a known protocol found")
 	}
 	protocol, _ := device.GetProtocol()
 

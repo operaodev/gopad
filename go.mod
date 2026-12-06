@@ -4,8 +4,11 @@ go 1.27.4
 
 require (
 	github.com/nsgo-dev/nsgo v0.5.0
+	github.com/operaodev/golinker v0.0.0
 	github.com/simpleble/simplegoble v1.4.0
 )
+
+replace github.com/operaodev/golinker => ../golinker
 
 require (
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect

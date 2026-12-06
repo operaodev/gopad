@@ -175,6 +175,7 @@ defer session.Close()
 ```go
 type ProtocolSession interface {
  Capabilities(ctx context.Context) (*ControllerCapabilities, error)
+ FirmwareStatus(ctx context.Context) (*FirmwareStatus, error)
  ReadConfig(ctx context.Context) (*ControllerConfig, error)
  ApplyConfig(ctx context.Context, cfg ControllerConfig) error
  Close() error
@@ -191,7 +192,9 @@ var protocolOpeners = map[Protocol]protocolOpener{
 
 Adding a protocol means adding its constant, an opener and a `ProtocolSession` implementation. Existing sessions do not change.
 
-`ControllerCapabilities` summarizes what the controller exposes: model, firmware, joysticks, triggers, buttons, motors, macro slots and names, light zones, turbo, gyroscope, EQ and NFC. It also carries the controller's `VID`/`PID` and a best-effort firmware update status from the KeyLinker product service.
+`ControllerCapabilities` summarizes what the controller exposes: model, firmware version, joysticks, triggers, buttons, motors, macro slots and names, light zones, turbo, gyroscope, EQ and NFC. It also carries the controller's `VID`/`PID`.
+
+`FirmwareStatus` is read separately because it queries the KeyLinker product service. The UI can render the local capabilities immediately while the firmware cells are loading.
 
 `ControllerConfig` uses nil sections to mean **leave unchanged**:
 

@@ -36,10 +36,6 @@ type ControllerCapabilities struct {
 	Model   int
 	Version string
 
-	FirmwareChecked bool
-	FirmwareLatest  string
-	FirmwareUpdated bool
-
 	JoystickLeft  bool
 	JoystickRight bool
 	Joystick3D    bool
@@ -78,10 +74,19 @@ type ControllerConfig struct {
 	Macros   []Macro
 }
 
+// FirmwareStatus is the controller's firmware compared with the latest
+// published release. Checking it queries the vendor service, so it is separate
+// from the local capabilities read.
+type FirmwareStatus struct {
+	Latest  string
+	Updated bool
+}
+
 // ProtocolSession is a live configuration session for one controller protocol.
 // Implementations are selected from the device's detected Protocol.
 type ProtocolSession interface {
 	Capabilities(ctx context.Context) (*ControllerCapabilities, error)
+	FirmwareStatus(ctx context.Context) (*FirmwareStatus, error)
 	ReadConfig(ctx context.Context) (*ControllerConfig, error)
 	ApplyConfig(ctx context.Context, cfg ControllerConfig) error
 	Close() error

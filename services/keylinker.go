@@ -209,16 +209,6 @@ func (s *keyLinkerSession) readCapabilities(ctx context.Context) (*ControllerCap
 		NFCZones:      features.NFCZones,
 	}
 
-	type firmwareResult struct {
-		status *golinker.FirmwareStatus
-		err    error
-	}
-	firmware := make(chan firmwareResult, 1)
-	go func() {
-		status, err := golinker.CheckFirmware(ctx, info)
-		firmware <- firmwareResult{status: status, err: err}
-	}()
-
 	if features.Trigger && !caps.TriggerLeft && !caps.TriggerRight {
 		caps.TriggerLeft, caps.TriggerRight = true, true
 	}
@@ -235,12 +225,16 @@ func (s *keyLinkerSession) readCapabilities(ctx context.Context) (*ControllerCap
 			caps.TurboKeys = append([]KeyCode(nil), turbo.Supported...)
 		}
 	}
-	if result := <-firmware; result.err == nil && result.status != nil {
-		caps.FirmwareChecked = true
-		caps.FirmwareLatest = result.status.LatestVersion
-		caps.FirmwareUpdated = result.status.Updated
-	}
 	return caps, nil
+}
+
+// FirmwareStatus queries the vendor service for the latest published firmware.
+func (s *keyLinkerSession) FirmwareStatus(ctx context.Context) (*FirmwareStatus, error) {
+	status, err := s.device.CheckFirmware(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("check firmware: %w", err)
+	}
+	return &FirmwareStatus{Latest: status.LatestVersion, Updated: status.Updated}, nil
 }
 
 func (s *keyLinkerSession) macroLayout(ctx context.Context) (golinker.MacroLayout, error) {

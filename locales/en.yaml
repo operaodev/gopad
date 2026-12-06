@@ -2,6 +2,9 @@ appName: GoPad
 connectionSection: Connection
 gamepadSection: Gamepad
 gamepadSubtitle: Check your controller status and connection.
+controllerConfigurationSubtitle: Adjust your controller to suit your play style.
+controllerConfigurationVibration: Vibration
+controllerConfigurationTurbo: Turbo
 protocolLabel: Protocol
 capabilitiesVid: VID
 capabilitiesPid: PID
@@ -9,6 +12,7 @@ capabilitiesModel: Model
 capabilitiesVersion: Firmware
 capabilitiesFirmwareStatus: Updated
 capabilitiesFirmwareLatest: Latest published
+capabilitiesFirmwareChecking: Checking…
 capabilitiesJoysticks: Joysticks
 capabilitiesTriggers: Triggers
 capabilitiesButtons: Buttons

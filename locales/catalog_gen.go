@@ -69,6 +69,9 @@ const (
 	textConnectionSection
 	textGamepadSection
 	textGamepadSubtitle
+	textControllerConfigurationSubtitle
+	textControllerConfigurationVibration
+	textControllerConfigurationTurbo
 	textProtocolLabel
 	textCapabilitiesVid
 	textCapabilitiesPid
@@ -76,6 +79,7 @@ const (
 	textCapabilitiesVersion
 	textCapabilitiesFirmwareStatus
 	textCapabilitiesFirmwareLatest
+	textCapabilitiesFirmwareChecking
 	textCapabilitiesJoysticks
 	textCapabilitiesTriggers
 	textCapabilitiesButtons
@@ -150,6 +154,9 @@ var keyOfText = [numTexts]string{
 	"connectionSection",
 	"gamepadSection",
 	"gamepadSubtitle",
+	"controllerConfigurationSubtitle",
+	"controllerConfigurationVibration",
+	"controllerConfigurationTurbo",
 	"protocolLabel",
 	"capabilitiesVid",
 	"capabilitiesPid",
@@ -157,6 +164,7 @@ var keyOfText = [numTexts]string{
 	"capabilitiesVersion",
 	"capabilitiesFirmwareStatus",
 	"capabilitiesFirmwareLatest",
+	"capabilitiesFirmwareChecking",
 	"capabilitiesJoysticks",
 	"capabilitiesTriggers",
 	"capabilitiesButtons",
@@ -229,6 +237,9 @@ var textsEn = i18n.NewTexts(""+
 	"Connection"+
 	"Gamepad"+
 	"Check your controller status and connection."+
+	"Adjust your controller to suit your play style."+
+	"Vibration"+
+	"Turbo"+
 	"Protocol"+
 	"VID"+
 	"PID"+
@@ -236,6 +247,7 @@ var textsEn = i18n.NewTexts(""+
 	"Firmware"+
 	"Updated"+
 	"Latest published"+
+	"Checking…"+
 	"Joysticks"+
 	"Triggers"+
 	"Buttons"+
@@ -305,6 +317,9 @@ var textsEn = i18n.NewTexts(""+
 		10,
 		7,
 		44,
+		47,
+		9,
+		5,
 		8,
 		3,
 		3,
@@ -312,6 +327,7 @@ var textsEn = i18n.NewTexts(""+
 		8,
 		7,
 		16,
+		11,
 		9,
 		8,
 		7,
@@ -384,6 +400,9 @@ var textsEs = i18n.NewTexts(""+
 	"Conexión"+
 	"Mando"+
 	"Revisa el estado y la conexión de tu mando."+
+	"Ajusta el mando a tu forma de jugar."+
+	"Vibración"+
+	"Turbo"+
 	"Protocolo"+
 	"VID"+
 	"PID"+
@@ -391,6 +410,7 @@ var textsEs = i18n.NewTexts(""+
 	"Firmware"+
 	"Actualizado"+
 	"Última publicada"+
+	"Consultando…"+
 	"Joysticks"+
 	"Gatillos"+
 	"Botones"+
@@ -460,6 +480,9 @@ var textsEs = i18n.NewTexts(""+
 		9,
 		5,
 		44,
+		36,
+		10,
+		5,
 		9,
 		3,
 		3,
@@ -467,6 +490,7 @@ var textsEs = i18n.NewTexts(""+
 		8,
 		11,
 		17,
+		14,
 		9,
 		8,
 		7,
@@ -640,6 +664,39 @@ func GamepadSubtitle(cx *core.Scope) string { return For(cx).GamepadSubtitle() }
 // GamepadSubtitle is the package's GamepadSubtitle in the language of msgs.
 func (msgs Messages) GamepadSubtitle() string { return msgs.text(textGamepadSubtitle) }
 
+// ControllerConfigurationSubtitle says "Adjust your controller to suit your play style."
+// in the language the app shows under cx.
+func ControllerConfigurationSubtitle(cx *core.Scope) string {
+	return For(cx).ControllerConfigurationSubtitle()
+}
+
+// ControllerConfigurationSubtitle is the package's ControllerConfigurationSubtitle in the language of msgs.
+func (msgs Messages) ControllerConfigurationSubtitle() string {
+	return msgs.text(textControllerConfigurationSubtitle)
+}
+
+// ControllerConfigurationVibration says "Vibration"
+// in the language the app shows under cx.
+func ControllerConfigurationVibration(cx *core.Scope) string {
+	return For(cx).ControllerConfigurationVibration()
+}
+
+// ControllerConfigurationVibration is the package's ControllerConfigurationVibration in the language of msgs.
+func (msgs Messages) ControllerConfigurationVibration() string {
+	return msgs.text(textControllerConfigurationVibration)
+}
+
+// ControllerConfigurationTurbo says "Turbo"
+// in the language the app shows under cx.
+func ControllerConfigurationTurbo(cx *core.Scope) string {
+	return For(cx).ControllerConfigurationTurbo()
+}
+
+// ControllerConfigurationTurbo is the package's ControllerConfigurationTurbo in the language of msgs.
+func (msgs Messages) ControllerConfigurationTurbo() string {
+	return msgs.text(textControllerConfigurationTurbo)
+}
+
 // ProtocolLabel says "Protocol"
 // in the language the app shows under cx.
 func ProtocolLabel(cx *core.Scope) string { return For(cx).ProtocolLabel() }
@@ -691,6 +748,17 @@ func CapabilitiesFirmwareLatest(cx *core.Scope) string { return For(cx).Capabili
 // CapabilitiesFirmwareLatest is the package's CapabilitiesFirmwareLatest in the language of msgs.
 func (msgs Messages) CapabilitiesFirmwareLatest() string {
 	return msgs.text(textCapabilitiesFirmwareLatest)
+}
+
+// CapabilitiesFirmwareChecking says "Checking…"
+// in the language the app shows under cx.
+func CapabilitiesFirmwareChecking(cx *core.Scope) string {
+	return For(cx).CapabilitiesFirmwareChecking()
+}
+
+// CapabilitiesFirmwareChecking is the package's CapabilitiesFirmwareChecking in the language of msgs.
+func (msgs Messages) CapabilitiesFirmwareChecking() string {
+	return msgs.text(textCapabilitiesFirmwareChecking)
 }
 
 // CapabilitiesJoysticks says "Joysticks"

@@ -32,12 +32,15 @@ func (m *appModel) sidebar() core.Node {
 			return "flex h-full w-14 shrink-0 flex-col border-r border-[#cfd8e3] dark:border-[#2a475e] bg-white dark:bg-[#1b2838]"
 		},
 		Children: []core.Node{
-			core.View{Class: "flex flex-col gap-1 px-2 pt-3", Children: []core.Node{
-				m.gamepadButton(),
-				m.connectionButton(),
-				m.settingsButton(),
-				m.accountPopover(),
-			}},
+			core.Show{
+				When: m.configuringController,
+				Then: func(*core.Scope) core.Node {
+					return m.controllerConfigurationSidebar()
+				},
+				Else: func(*core.Scope) core.Node {
+					return m.mainSidebar()
+				},
+			},
 			core.View{Class: "mt-auto flex flex-col gap-1 px-2 pb-3", Children: []core.Node{
 				core.Show{
 					When: func() bool { return !m.sidebarNarrow() },
@@ -51,6 +54,24 @@ func (m *appModel) sidebar() core.Node {
 			}},
 		},
 	}
+}
+
+func (m *appModel) mainSidebar() core.Node {
+	return core.View{TestID: "main-sidebar", Class: "flex flex-col gap-1 px-2 pt-3", Children: []core.Node{
+		m.sidebarItem(
+			"sidebar-gopad-main",
+			func() *core.SVG { return lucide.Gamepad2() },
+			func() string { return locales.AppName(m.cx) },
+			"sidebar-gopad-main-label",
+			func() bool { return m.screen.Get() == screenDashboard },
+			m.showDashboard,
+		),
+		core.View{Class: "mx-1.5 my-2 h-px bg-[#dce6ef] dark:bg-[#2a475e]"},
+		m.gamepadButton(),
+		m.connectionButton(),
+		m.settingsButton(),
+		m.accountPopover(),
+	}}
 }
 
 func (m *appModel) sidebarTrigger(icon func() *core.SVG, label func() string, labelTestID string) core.Node {
@@ -126,6 +147,9 @@ func (m *appModel) mainContent() core.Node {
 			return m.languageScreen()
 		case screenTheme:
 			return m.themeScreen()
+		case screenConfigureJoysticks, screenConfigureTriggers, screenConfigureButtons,
+			screenConfigureVibration, screenConfigureTurbo, screenConfigureLights, screenConfigureMacros:
+			return m.controllerConfigurationScreen()
 		default:
 			return m.body()
 		}

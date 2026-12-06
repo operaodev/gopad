@@ -56,7 +56,7 @@ func (m *appModel) connectedHero() core.Node {
 				}},
 			}},
 			core.View{Class: "flex flex-wrap items-center gap-2", Children: []core.Node{
-				m.primaryButton("home-manage", func() string { return locales.ManageController(m.cx) }, m.openConnection),
+				m.primaryButton("home-manage", func() string { return locales.ManageController(m.cx) }, m.openControllerConfiguration),
 				m.secondaryButton("home-disconnect", func() string { return locales.Disconnect(m.cx) }, m.disconnectDevice, true),
 			}},
 		},

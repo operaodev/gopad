@@ -15,18 +15,21 @@ import (
 
 // fakeDeviceService answers the app without touching Bluetooth.
 type fakeDeviceService struct {
-	mu               sync.Mutex
-	devices          []services.Device
-	scanErr          error
-	connectErrs      map[string]error
-	protocolCaps     services.ControllerCapabilities
-	protocolErr      error
-	onDevicesChanged func([]services.Device)
-	onConnected      func(services.Device)
-	onDisconnected   func(services.Device)
-	onBluetooth      func(bool)
-	lastConnect      string
-	connected        *services.Device
+	mu                   sync.Mutex
+	devices              []services.Device
+	scanErr              error
+	connectErrs          map[string]error
+	protocolCaps         services.ControllerCapabilities
+	protocolErr          error
+	protocolFirmware     services.FirmwareStatus
+	protocolFirmwareErr  error
+	protocolFirmwareGate <-chan struct{}
+	onDevicesChanged     func([]services.Device)
+	onConnected          func(services.Device)
+	onDisconnected       func(services.Device)
+	onBluetooth          func(bool)
+	lastConnect          string
+	connected            *services.Device
 }
 
 func (f *fakeDeviceService) SetOnDevicesChanged(fn func([]services.Device)) {
@@ -131,6 +134,9 @@ func (f *fakeDeviceService) OpenProtocol(context.Context) (services.ProtocolSess
 	f.mu.Lock()
 	caps := f.protocolCaps
 	err := f.protocolErr
+	firmware := f.protocolFirmware
+	firmwareErr := f.protocolFirmwareErr
+	firmwareGate := f.protocolFirmwareGate
 	f.mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -138,7 +144,15 @@ func (f *fakeDeviceService) OpenProtocol(context.Context) (services.ProtocolSess
 	if caps.Protocol == "" {
 		caps = defaultControllerCapabilities()
 	}
-	return &fakeProtocolSession{capabilities: caps}, nil
+	if firmware.Latest == "" {
+		firmware = defaultFirmwareStatus()
+	}
+	return &fakeProtocolSession{
+		capabilities: caps,
+		firmware:     firmware,
+		firmwareErr:  firmwareErr,
+		firmwareGate: firmwareGate,
+	}, nil
 }
 
 func (f *fakeDeviceService) Close() error { return nil }
@@ -147,6 +161,9 @@ func (f *fakeDeviceService) Close() error { return nil }
 type fakeProtocolSession struct {
 	mu           sync.Mutex
 	capabilities services.ControllerCapabilities
+	firmware     services.FirmwareStatus
+	firmwareErr  error
+	firmwareGate <-chan struct{}
 	config       *services.ControllerConfig
 	applied      []services.ControllerConfig
 	closed       bool
@@ -155,6 +172,21 @@ type fakeProtocolSession struct {
 func (s *fakeProtocolSession) Capabilities(context.Context) (*services.ControllerCapabilities, error) {
 	caps := s.capabilities
 	return &caps, nil
+}
+
+func (s *fakeProtocolSession) FirmwareStatus(ctx context.Context) (*services.FirmwareStatus, error) {
+	if s.firmwareGate != nil {
+		select {
+		case <-s.firmwareGate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if s.firmwareErr != nil {
+		return nil, s.firmwareErr
+	}
+	status := s.firmware
+	return &status, nil
 }
 
 func (s *fakeProtocolSession) ReadConfig(context.Context) (*services.ControllerConfig, error) {
@@ -180,29 +212,30 @@ func (s *fakeProtocolSession) Close() error {
 
 func defaultControllerCapabilities() services.ControllerCapabilities {
 	return services.ControllerCapabilities{
-		Protocol:        services.ProtocolKeyLinker,
-		VID:             "1006",
-		PID:             "2013",
-		Model:           6,
-		Version:         "1.13",
-		FirmwareChecked: true,
-		FirmwareLatest:  "1.05",
-		FirmwareUpdated: true,
-		JoystickLeft:    true,
-		JoystickRight:   true,
-		Joystick3D:      true,
-		TriggerLeft:     true,
-		TriggerRight:    true,
-		Buttons:         []services.KeyCode{0x01, 0x02, 0x03, 0x04, 0x05},
-		ChangeKey:       true,
-		MotorCount:      4,
-		MacroSlots:      6,
-		MacroNames:      []string{"M1", "M2", "M3", "M4", "M5", "M6"},
-		LightZones:      1,
-		Turbo:           true,
-		TurboKeys:       []services.KeyCode{0x01, 0x02},
-		Gyroscope:       true,
+		Protocol:      services.ProtocolKeyLinker,
+		VID:           "1006",
+		PID:           "2013",
+		Model:         6,
+		Version:       "1.13",
+		JoystickLeft:  true,
+		JoystickRight: true,
+		Joystick3D:    true,
+		TriggerLeft:   true,
+		TriggerRight:  true,
+		Buttons:       []services.KeyCode{0x01, 0x02, 0x03, 0x04, 0x05},
+		ChangeKey:     true,
+		MotorCount:    4,
+		MacroSlots:    6,
+		MacroNames:    []string{"M1", "M2", "M3", "M4", "M5", "M6"},
+		LightZones:    1,
+		Turbo:         true,
+		TurboKeys:     []services.KeyCode{0x01, 0x02},
+		Gyroscope:     true,
 	}
+}
+
+func defaultFirmwareStatus() services.FirmwareStatus {
+	return services.FirmwareStatus{Latest: "1.05", Updated: true}
 }
 
 func (f *fakeDeviceService) lastConnectAddress() string {
@@ -322,6 +355,7 @@ func TestGamepadSectionShowsCapabilities(t *testing.T) {
 
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.WaitFor("text:1.05", time.Second)
 	checks := map[string]string{
 		"protocol":        "KeyLinker",
 		"vid":             "1006",
@@ -343,6 +377,99 @@ func TestGamepadSectionShowsCapabilities(t *testing.T) {
 		if got != want {
 			t.Fatalf("%s capability = %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestConfigureControllerChangesSidebar(t *testing.T) {
+	service := &fakeDeviceService{devices: []services.Device{
+		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+	}}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("text:KeyLinker Pad", time.Second)
+	app.Press("label:Connect to KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-screen", time.Second)
+	app.Press("id:home-manage")
+	app.WaitFor("id:controller-config-screen", time.Second)
+
+	if app.Exists("id:main-sidebar") {
+		t.Fatal("main sidebar remained visible in controller configuration")
+	}
+	if got := app.Find("id:sidebar-gopad-label").Text; got != "GoPad" {
+		t.Fatalf("sidebar home label = %q, want GoPad", got)
+	}
+	labels := map[string]string{
+		"joysticks": "Joysticks",
+		"triggers":  "Triggers",
+		"buttons":   "Buttons",
+		"vibration": "Vibration",
+		"turbo":     "Turbo",
+		"lights":    "Lights",
+		"macros":    "Macros",
+	}
+	for name, want := range labels {
+		if got := app.Find("id:sidebar-config-" + name + "-label").Text; got != want {
+			t.Fatalf("%s sidebar label = %q, want %q", name, got, want)
+		}
+	}
+
+	for _, option := range []struct{ trigger, title string }{
+		{"config-triggers-trigger", "Triggers"},
+		{"config-buttons-trigger", "Buttons"},
+		{"config-vibration-trigger", "Vibration"},
+		{"config-turbo-trigger", "Turbo"},
+		{"config-lights-trigger", "Lights"},
+		{"config-macros-trigger", "Macros"},
+		{"config-joysticks-trigger", "Joysticks"},
+	} {
+		app.Press("id:" + option.trigger)
+		if got := app.Find("id:controller-config-title").Text; got != option.title {
+			t.Fatalf("configuration title = %q, want %q", got, option.title)
+		}
+	}
+
+	app.Press("id:sidebar-gopad")
+	app.WaitFor("id:gamepad-screen", time.Second)
+	app.WaitForGone("id:controller-config-screen", time.Second)
+	if !app.Exists("id:main-sidebar") || app.Exists("id:sidebar-gopad") {
+		t.Fatal("GoPad did not restore the main sidebar")
+	}
+	if got := app.Find("id:sidebar-gopad-main-label").Text; got != "GoPad" {
+		t.Fatalf("main sidebar GoPad label = %q, want GoPad", got)
+	}
+	app.Press("id:sidebar-gopad-main")
+	app.WaitFor("id:home-connected", time.Second)
+}
+
+func TestGamepadRendersGridBeforeFirmware(t *testing.T) {
+	firmwareGate := make(chan struct{})
+	service := &fakeDeviceService{
+		devices: []services.Device{
+			{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+		},
+		protocolFirmwareGate: firmwareGate,
+	}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("text:KeyLinker Pad", time.Second)
+	app.Press("label:Connect to KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+
+	if got := app.Find("id:gamepad-capability-vid-value").Text; got != "1006" {
+		t.Fatalf("VID while firmware loads = %q, want 1006", got)
+	}
+	if got := app.Find("id:gamepad-capability-firmware-status-value").Text; got != "Checking…" {
+		t.Fatalf("firmware status while loading = %q, want Checking…", got)
+	}
+
+	close(firmwareGate)
+	app.WaitFor("text:1.05", time.Second)
+	if got := app.Find("id:gamepad-capability-firmware-status-value").Text; got != "Yes" {
+		t.Fatalf("firmware status after load = %q, want Yes", got)
 	}
 }
 
@@ -731,6 +858,12 @@ func TestScreenshotGamepadConnected(t *testing.T) {
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
 	app.Screenshot("en/gamepad-connected")
+
+	app.Press("id:home-manage")
+	app.WaitFor("id:controller-config-screen", time.Second)
+	app.Screenshot("en/gamepad-configuration")
+	app.Press("id:sidebar-gopad")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
 
 	app.Resize(700, 760)
 	app.WaitFor("id:gamepad-capabilities", time.Second)

@@ -81,8 +81,8 @@ func (m *appModel) capabilitiesGrid() core.Node {
 			m.capabilityCard("gamepad-capability-pid", locales.CapabilitiesPid(m.cx), textValue(caps.PID)),
 			m.capabilityCard("gamepad-capability-model", locales.CapabilitiesModel(m.cx), intValue(caps.Model)),
 			m.capabilityCard("gamepad-capability-version", locales.CapabilitiesVersion(m.cx), textValue(caps.Version)),
-			m.capabilityCard("gamepad-capability-firmware-status", locales.CapabilitiesFirmwareStatus(m.cx), firmwareStatusValue(m.cx, *caps)),
-			m.capabilityCard("gamepad-capability-firmware-latest", locales.CapabilitiesFirmwareLatest(m.cx), textValue(caps.FirmwareLatest)),
+			m.capabilityCard("gamepad-capability-firmware-status", locales.CapabilitiesFirmwareStatus(m.cx), m.firmwareStatusValue()),
+			m.capabilityCard("gamepad-capability-firmware-latest", locales.CapabilitiesFirmwareLatest(m.cx), m.firmwareLatestValue()),
 			m.capabilityCard("gamepad-capability-joysticks", locales.CapabilitiesJoysticks(m.cx), axesValue(caps.JoystickLeft, caps.JoystickRight, caps.Joystick3D)),
 			m.capabilityCard("gamepad-capability-triggers", locales.CapabilitiesTriggers(m.cx), axesValue(caps.TriggerLeft, caps.TriggerRight, false)),
 			m.capabilityCard("gamepad-capability-buttons", locales.CapabilitiesButtons(m.cx), buttonsValue(m.cx, *caps)),
@@ -157,11 +157,26 @@ func boolValue(cx *core.Scope, value bool) string {
 	return locales.CommonNo(cx)
 }
 
-func firmwareStatusValue(cx *core.Scope, caps services.ControllerCapabilities) string {
-	if !caps.FirmwareChecked {
+func (m *appModel) firmwareStatusValue() string {
+	if m.firmwareLoading.Get() {
+		return locales.CapabilitiesFirmwareChecking(m.cx)
+	}
+	status := m.firmware.Get()
+	if status == nil {
 		return "—"
 	}
-	return boolValue(cx, caps.FirmwareUpdated)
+	return boolValue(m.cx, status.Updated)
+}
+
+func (m *appModel) firmwareLatestValue() string {
+	if m.firmwareLoading.Get() {
+		return "…"
+	}
+	status := m.firmware.Get()
+	if status == nil {
+		return "—"
+	}
+	return textValue(status.Latest)
 }
 
 func axesValue(left, right, threeD bool) string {

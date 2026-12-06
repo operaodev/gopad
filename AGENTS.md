@@ -39,6 +39,7 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | `appmodel.go` | Shared `appModel`: signals, screens, scanning/connection lifecycle, language and theme persistence. |
 | `home.go` | App shell: sidebar, sidebar items/toggle and `mainContent` switch. |
 | `gamepad.go` | Gamepad section: sidebar entry, status screen, feature grid and connected/off icon. |
+| `configuration.go` | Controller configuration sidebar, option navigation and configuration screens. |
 | `dashboard.go` | Dashboard: connected controller, empty state and Bluetooth-off state. |
 | `connection.go` | Connection screen: connected controller, nearby devices list and scan action. |
 | `settings.go` | Settings, language and theme screens, plus shared settings rows/options. |
@@ -57,7 +58,9 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 ### State and rendering
 
 - `appModel` owns all shared state. Signals come from `core` (`core.NewSignal`, `core.NewCollection`).
-- Screens are selected with the `screen` signal: `screenDashboard`, `screenGamepad`, `screenConnection`, `screenSettings`, `screenLanguage`, `screenTheme`.
+- Screens are selected with the `screen` signal: `screenDashboard`, `screenGamepad`, `screenConnection`, `screenSettings`, `screenLanguage`, `screenTheme` and the `screenConfigure*` controller options.
+- **Configure** replaces the main sidebar with Joysticks, Triggers, Buttons, Vibration, Turbo, Lights and Macros. The top **GoPad** button returns to the Gamepad screen and main sidebar.
+- The main sidebar also starts with a **GoPad** button that opens the dashboard.
 - `mainContent` renders the current screen through `core.Dynamic`.
 - Use reactive fields for UI that changes: `ClassFunc`, `StyleFunc`, `ContentFunc`, `SVGFunc`, `core.Show`, `core.Dynamic`.
 - Reading `m.cx.Env().Window()` or a signal inside those functions tracks changes. Do **not** read signals eagerly while building a static node unless the value is intentionally fixed at mount.
@@ -98,7 +101,7 @@ Never edit `locales/catalog_gen.go` by hand; it is generated. Keep Spanish and E
 - Callbacks run outside the service lock (on SimpleBLE's event goroutine). Keep them short and hand work to the app via `cx.Post`.
 - `OpenProtocol` selects a `ProtocolSession` from the connected device's detected protocol. Register new protocols in `protocolOpeners`; never branch on protocols inside existing sessions.
 - `ControllerConfig` uses nil sections to mean "leave unchanged"; `ApplyConfig` writes only non-nil sections and already includes macros.
-- Firmware checks live in `golinker.CheckFirmware` / `FetchFirmware`; `services` only maps the result into `ControllerCapabilities`.
+- Firmware checks live in `golinker.CheckFirmware` / `FetchFirmware`; `FirmwareStatus` is read separately from `Capabilities`, so the grid renders while the vendor API is still loading.
 - The Gamepad screen reads `ControllerCapabilities` asynchronously after connecting and renders a 3/2/1 responsive grid: protocol first, then VID, PID, model, firmware, update status and the controller features.
 
 The app depends on the `deviceConnector` interface in `appmodel.go`, not the concrete service, so tests use `fakeDeviceService` from `ui_test.go`. Keep that interface in sync when adding methods used by the UI.

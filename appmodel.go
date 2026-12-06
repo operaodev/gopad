@@ -55,6 +55,13 @@ const (
 	screenSettings
 	screenLanguage
 	screenTheme
+	screenConfigureJoysticks
+	screenConfigureTriggers
+	screenConfigureButtons
+	screenConfigureVibration
+	screenConfigureTurbo
+	screenConfigureLights
+	screenConfigureMacros
 )
 
 // appModel owns the Bluetooth service and the state shared by the dashboard
@@ -81,6 +88,9 @@ type appModel struct {
 	capabilities        *core.Signal[*services.ControllerCapabilities]
 	capabilitiesLoading *core.Signal[bool]
 	capabilitiesError   *core.Signal[string]
+	firmware            *core.Signal[*services.FirmwareStatus]
+	firmwareLoading     *core.Signal[bool]
+	firmwareError       *core.Signal[string]
 	capabilitiesToken   uint64
 
 	// manualDisconnect suppresses the service's disconnected callback while
@@ -119,6 +129,9 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		capabilities:        core.NewSignal(cx, &services.ControllerCapabilities{}),
 		capabilitiesLoading: core.NewSignal(cx, false),
 		capabilitiesError:   core.NewSignal(cx, ""),
+		firmware:            core.NewSignal[*services.FirmwareStatus](cx, nil),
+		firmwareLoading:     core.NewSignal(cx, false),
+		firmwareError:       core.NewSignal(cx, ""),
 	}
 
 	service.SetOnDevicesChanged(func(list []services.Device) {
@@ -150,6 +163,9 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			m.connecting.Set(services.Device{})
 			m.canceling.Set(false)
 			m.resetCapabilities()
+			if m.configuringController() {
+				m.screen.Set(screenGamepad)
+			}
 			m.resumeScanning()
 		})
 	})
@@ -226,6 +242,9 @@ func (m *appModel) loadCapabilities() {
 	m.capabilities.Set(&services.ControllerCapabilities{})
 	m.capabilitiesError.Set("")
 	m.capabilitiesLoading.Set(true)
+	m.firmware.Set(nil)
+	m.firmwareError.Set("")
+	m.firmwareLoading.Set(true)
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -239,6 +258,7 @@ func (m *appModel) loadCapabilities() {
 				}
 				m.capabilitiesLoading.Set(false)
 				m.capabilitiesError.Set(err.Error())
+				m.firmwareLoading.Set(false)
 			})
 			return
 		}
@@ -252,11 +272,35 @@ func (m *appModel) loadCapabilities() {
 			m.capabilitiesLoading.Set(false)
 			if err != nil {
 				m.capabilitiesError.Set(err.Error())
+				m.firmwareLoading.Set(false)
 				_ = session.Close()
 				return
 			}
 			m.protocol = session
 			m.capabilities.Set(caps)
+			m.loadFirmware(session, token)
+		})
+	}()
+}
+
+// loadFirmware checks the vendor service separately so capabilities and the
+// rest of the grid render before the network request finishes.
+func (m *appModel) loadFirmware(session services.ProtocolSession, token uint64) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		status, err := session.FirmwareStatus(ctx)
+		m.cx.Post(func() {
+			if token != m.capabilitiesToken {
+				return
+			}
+			m.firmwareLoading.Set(false)
+			if err != nil {
+				m.firmwareError.Set(err.Error())
+				return
+			}
+			m.firmware.Set(status)
 		})
 	}()
 }
@@ -269,6 +313,9 @@ func (m *appModel) resetCapabilities() {
 	m.capabilities.Set(&services.ControllerCapabilities{})
 	m.capabilitiesLoading.Set(false)
 	m.capabilitiesError.Set("")
+	m.firmware.Set(nil)
+	m.firmwareLoading.Set(false)
+	m.firmwareError.Set("")
 }
 
 // closeProtocol closes the active configuration session, if any.
@@ -484,6 +531,9 @@ func (m *appModel) disconnectDevice() {
 			m.connecting.Set(services.Device{})
 			m.canceling.Set(false)
 			m.resetCapabilities()
+			if m.configuringController() {
+				m.screen.Set(screenGamepad)
+			}
 			m.resumeScanning()
 		})
 	}()

@@ -174,10 +174,10 @@ defer session.Close()
 
 ```go
 type ProtocolSession interface {
-	Capabilities(ctx context.Context) (*ControllerCapabilities, error)
-	ReadConfig(ctx context.Context) (*ControllerConfig, error)
-	ApplyConfig(ctx context.Context, cfg ControllerConfig) error
-	Close() error
+ Capabilities(ctx context.Context) (*ControllerCapabilities, error)
+ ReadConfig(ctx context.Context) (*ControllerConfig, error)
+ ApplyConfig(ctx context.Context, cfg ControllerConfig) error
+ Close() error
 }
 ```
 
@@ -185,7 +185,7 @@ The registry lives in `protocolservice.go`:
 
 ```go
 var protocolOpeners = map[Protocol]protocolOpener{
-	ProtocolKeyLinker: openKeyLinkerProtocol,
+ ProtocolKeyLinker: openKeyLinkerProtocol,
 }
 ```
 
@@ -197,13 +197,13 @@ Adding a protocol means adding its constant, an opener and a `ProtocolSession` i
 
 ```go
 type ControllerConfig struct {
-	Buttons  *ButtonMappings
-	Sticks   *StickSettings
-	Triggers *TriggerSettings
-	Turbo    *TurboSettings
-	Motors   *MotorConfig
-	Lights   []Light
-	Macros   []Macro
+ Buttons  *ButtonMappings
+ Sticks   *StickSettings
+ Triggers *TriggerSettings
+ Turbo    *TurboSettings
+ Motors   *MotorConfig
+ Lights   []Light
+ Macros   []Macro
 }
 ```
 

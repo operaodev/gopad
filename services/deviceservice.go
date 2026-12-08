@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/operaodev/golinker"
 	ble "github.com/simpleble/simplegoble"
 )
 
@@ -34,19 +34,6 @@ const (
 	ProtocolKeyLinker Protocol = "keylinker"
 )
 
-const (
-	keyLinkerServiceUUID          = "d7f010e0-660d-46e9-96c3-19c4148bdab5"
-	keyLinkerSecondaryServiceUUID = "00010203-0405-0607-0809-0a0b0c0d1912"
-)
-
-// serviceProtocols maps a GATT service UUID to the protocol it identifies.
-// Add future protocols here; any service UUID not present is treated as an
-// unknown protocol and its connection is rejected.
-var serviceProtocols = map[string]Protocol{
-	keyLinkerServiceUUID:          ProtocolKeyLinker,
-	keyLinkerSecondaryServiceUUID: ProtocolKeyLinker,
-}
-
 // Device is a snapshot of a discovered Bluetooth Low Energy device.
 type Device struct {
 	Identifier  string
@@ -66,15 +53,16 @@ func (d Device) GetProtocol() (Protocol, bool) {
 type trackedDevice struct {
 	info       Device
 	peripheral *ble.Peripheral
-	lastProbe  time.Time
+	lastDetect time.Time
 }
 
-// detectProtocol returns the first known configuration protocol exposed by the
-// given GATT services.
+// detectProtocol returns the configuration protocol exposed by the given GATT
+// services. Compatibility lives in golinker so every protocol client shares
+// the same identity rules.
 func detectProtocol(services []ble.Service) (Protocol, bool) {
 	for _, service := range services {
-		if protocol, ok := serviceProtocols[strings.ToLower(service.UUID)]; ok {
-			return protocol, true
+		if golinker.IsCompatibleService(service.UUID) {
+			return ProtocolKeyLinker, true
 		}
 	}
 	return "", false
@@ -329,6 +317,7 @@ func (s *DeviceService) Scan(duration time.Duration) error {
 	}
 
 	s.refreshKnownDevices()
+	s.resetProtocolDetection()
 
 	s.mu.Lock()
 	if s.scanning {
@@ -362,6 +351,7 @@ func (s *DeviceService) StartScan() error {
 	}
 
 	s.refreshKnownDevices()
+	s.resetProtocolDetection()
 
 	s.mu.Lock()
 	if s.scanning {
@@ -737,17 +727,20 @@ func (s *DeviceService) refreshKnownDevices() {
 
 	if connected, err := adapter.GetConnectedPeripherals(); err == nil {
 		for _, peripheral := range connected {
-			s.rememberPeripheral(peripheral, true)
+			s.rememberPeripheral(peripheral)
 		}
 	}
 	if paired, err := adapter.GetPairedPeripherals(); err == nil {
 		for _, peripheral := range paired {
-			s.rememberPeripheral(peripheral, false)
+			s.rememberPeripheral(peripheral)
 		}
 	}
 }
 
-func (s *DeviceService) rememberPeripheral(peripheral *ble.Peripheral, connected bool) {
+// rememberPeripheral records a known peripheral using only its cached
+// advertisement/services data. It never opens a BLE connection just to probe
+// protocol compatibility.
+func (s *DeviceService) rememberPeripheral(peripheral *ble.Peripheral) {
 	if peripheral == nil {
 		return
 	}
@@ -763,15 +756,27 @@ func (s *DeviceService) rememberPeripheral(peripheral *ble.Peripheral, connected
 			protocol, known = detectProtocol(services)
 		}
 	}
-	if !known && !connected && shouldProbePeripheral(info.Identifier) {
-		protocol, known = s.probePeripheral(peripheral)
+	if !known && platformCompatibleAddress(info.Address) {
+		protocol, known = ProtocolKeyLinker, true
 	}
-
 	if known {
 		s.storeDeviceWithProtocol(peripheral, protocol)
 		return
 	}
 	s.storeDevice(peripheral)
+}
+
+// resetProtocolDetection makes the next advertisement re-read cached service
+// data for devices whose protocol is still unknown. Without this, a device seen
+// before it started advertising its configuration service stays "not
+// compatible" until the scan cache expires.
+func (s *DeviceService) resetProtocolDetection() {
+	s.mu.Lock()
+	for _, device := range s.devices {
+		device.lastDetect = time.Time{}
+	}
+	s.mu.Unlock()
+	platformClearCompatibilityCache()
 }
 
 func (s *DeviceService) protocolForAddress(address string) (Protocol, bool) {
@@ -782,47 +787,6 @@ func (s *DeviceService) protocolForAddress(address string) (Protocol, bool) {
 		return "", false
 	}
 	return device.info.GetProtocol()
-}
-
-// probePeripheral connects briefly to discover the GATT services and then
-// disconnects again. connectMu serializes it with Connect and Disconnect.
-func (s *DeviceService) probePeripheral(peripheral *ble.Peripheral) (Protocol, bool) {
-	s.connectMu.Lock()
-	defer s.connectMu.Unlock()
-	return identifyPeripheral(peripheral)
-}
-
-func identifyPeripheral(peripheral *ble.Peripheral) (Protocol, bool) {
-	if services, err := peripheral.Services(); err == nil {
-		if protocol, ok := detectProtocol(services); ok {
-			return protocol, true
-		}
-	}
-
-	connected, _ := peripheral.IsConnected()
-	if connected {
-		return "", false
-	}
-	if err := peripheral.Connect(); err != nil {
-		return "", false
-	}
-	defer func() {
-		_ = peripheral.Disconnect()
-	}()
-
-	services, err := peripheral.Services()
-	if err != nil {
-		return "", false
-	}
-	return detectProtocol(services)
-}
-
-func shouldProbePeripheral(name string) bool {
-	upper := strings.ToUpper(strings.TrimSpace(name))
-	return strings.HasSuffix(upper, "_APP") ||
-		strings.Contains(upper, "KEYLINKER") ||
-		strings.Contains(upper, "GAMEPAD") ||
-		strings.Contains(upper, "CONTROLLER")
 }
 
 func (s *DeviceService) storeDevice(peripheral *ble.Peripheral) {
@@ -844,28 +808,36 @@ func (s *DeviceService) storeDeviceWithProtocol(peripheral *ble.Peripheral, dete
 		key = info.Identifier
 	}
 
-	// Detect the protocol from advertised services without connecting. Probes
-	// are throttled because advertisement updates can arrive very frequently.
+	// Detect the protocol from cached services without connecting. Reads are
+	// throttled because advertisement updates can arrive very frequently.
 	s.mu.RLock()
 	existing := s.devices[key]
 	knownProtocol, known := Protocol(""), false
-	shouldProbe := detected == ""
+	shouldRead := detected == ""
 	if existing != nil {
 		knownProtocol, known = existing.info.GetProtocol()
-		shouldProbe = shouldProbe && !known && time.Since(existing.lastProbe) >= 2*time.Second
+		shouldRead = shouldRead && !known && time.Since(existing.lastDetect) >= 2*time.Second
 	}
 	s.mu.RUnlock()
 
+	readAt := time.Time{}
 	if detected != "" {
 		info.Protocol = detected
-	} else if shouldProbe {
-		if services, svcErr := peripheral.Services(); svcErr == nil {
-			if protocol, ok := detectProtocol(services); ok {
-				info.Protocol = protocol
+	} else {
+		if shouldRead {
+			readAt = time.Now()
+			if services, svcErr := peripheral.Services(); svcErr == nil {
+				if protocol, ok := detectProtocol(services); ok {
+					info.Protocol = protocol
+				}
+			}
+			if info.Protocol == "" && platformCompatibleAddress(info.Address) {
+				info.Protocol = ProtocolKeyLinker
 			}
 		}
-	} else if known {
-		info.Protocol = knownProtocol
+		if info.Protocol == "" && known {
+			info.Protocol = knownProtocol
+		}
 	}
 
 	var duplicate *ble.Peripheral
@@ -881,11 +853,28 @@ func (s *DeviceService) storeDeviceWithProtocol(peripheral *ble.Peripheral, dete
 		if info.Protocol == "" {
 			info.Protocol = existing.info.Protocol
 		}
+		// Adopt the newest scan handle so service reads use fresh advertisement
+		// data instead of a stale cache from the first sighting. Never replace a
+		// live connection's handle.
+		if existing.peripheral != peripheral {
+			if existing != s.connected {
+				connected, connErr := existing.peripheral.IsConnected()
+				if connErr != nil || !connected {
+					duplicate = existing.peripheral
+					existing.peripheral = peripheral
+				} else {
+					duplicate = peripheral
+				}
+			} else {
+				duplicate = peripheral
+			}
+		}
 		existing.info = info
-		existing.lastProbe = time.Now()
-		duplicate = peripheral
+		if !readAt.IsZero() {
+			existing.lastDetect = readAt
+		}
 	} else {
-		s.devices[key] = &trackedDevice{info: info, peripheral: peripheral, lastProbe: time.Now()}
+		s.devices[key] = &trackedDevice{info: info, peripheral: peripheral, lastDetect: readAt}
 		added = true
 	}
 	onFound := s.onFound

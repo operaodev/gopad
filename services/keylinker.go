@@ -40,6 +40,7 @@ func newKeyLinkerTransport(peripheral *ble.Peripheral) (*keyLinkerTransport, err
 		if !strings.EqualFold(service.UUID, golinker.ServiceUUID) {
 			continue
 		}
+
 		for _, characteristic := range service.Characteristics {
 			switch {
 			case strings.EqualFold(characteristic.UUID, golinker.WriteCharUUID):
@@ -51,6 +52,7 @@ func newKeyLinkerTransport(peripheral *ble.Peripheral) (*keyLinkerTransport, err
 			}
 		}
 	}
+
 	if !canWriteRequest && !canWriteCommand {
 		return nil, fmt.Errorf("%w: KeyLinker write characteristic is not writable", ErrUnsupportedProtocol)
 	}
@@ -64,6 +66,7 @@ func newKeyLinkerTransport(peripheral *ble.Peripheral) (*keyLinkerTransport, err
 		notifications: make(chan []byte, keyLinkerNotifyBuffer),
 	}
 	handler := func(value []byte) { t.deliver(value) }
+
 	if canNotify {
 		err = peripheral.Notify(golinker.ServiceUUID, golinker.NotifyCharUUID, handler)
 	} else {
@@ -72,6 +75,7 @@ func newKeyLinkerTransport(peripheral *ble.Peripheral) (*keyLinkerTransport, err
 	if err != nil {
 		return nil, fmt.Errorf("subscribe to KeyLinker notifications: %w", err)
 	}
+
 	return t, nil
 }
 
@@ -126,6 +130,10 @@ type keyLinkerSession struct {
 	caps     *ControllerCapabilities
 	capsErr  error
 
+	configMu      sync.Mutex
+	cachedButtons *golinker.ButtonMappings
+	cachedTurbo   *golinker.TurboSettings
+
 	layoutOnce sync.Once
 	layout     golinker.MacroLayout
 	layoutErr  error
@@ -133,19 +141,42 @@ type keyLinkerSession struct {
 	closeOnce sync.Once
 }
 
+func cloneButtonMappings(in *golinker.ButtonMappings) *golinker.ButtonMappings {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	out.Physical = append([]golinker.KeyCode(nil), in.Physical...)
+	out.Pairs = append([]golinker.ButtonMapping(nil), in.Pairs...)
+	return &out
+}
+
+func cloneTurboSettings(in *golinker.TurboSettings) *golinker.TurboSettings {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	out.Supported = append([]golinker.KeyCode(nil), in.Supported...)
+	out.Keys = append([]golinker.TurboKey(nil), in.Keys...)
+	return &out
+}
+
 func openKeyLinkerProtocol(ctx context.Context, device *trackedDevice) (ProtocolSession, error) {
 	if device == nil || device.peripheral == nil {
 		return nil, ErrNotConnected
 	}
+
 	transport, err := newKeyLinkerTransport(device.peripheral)
 	if err != nil {
 		return nil, err
 	}
+
 	protocol, err := golinker.Open(ctx, transport)
 	if err != nil {
 		_ = transport.Close()
 		return nil, fmt.Errorf("open KeyLinker session: %w", err)
 	}
+
 	return &keyLinkerSession{transport: transport, device: protocol}, nil
 }
 
@@ -170,9 +201,11 @@ func (s *keyLinkerSession) Capabilities(ctx context.Context) (*ControllerCapabil
 	if s.capsErr != nil {
 		return nil, s.capsErr
 	}
+
 	caps := *s.caps
 	caps.Buttons = append([]KeyCode(nil), s.caps.Buttons...)
 	caps.TurboKeys = append([]KeyCode(nil), s.caps.TurboKeys...)
+	caps.MacroSlotIDs = append([]int(nil), s.caps.MacroSlotIDs...)
 	caps.MacroNames = append([]string(nil), s.caps.MacroNames...)
 	return &caps, nil
 }
@@ -182,6 +215,7 @@ func (s *keyLinkerSession) readCapabilities(ctx context.Context) (*ControllerCap
 	if err != nil {
 		return nil, fmt.Errorf("read device info: %w", err)
 	}
+
 	features, err := s.device.Capabilities(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read capabilities: %w", err)
@@ -212,19 +246,30 @@ func (s *keyLinkerSession) readCapabilities(ctx context.Context) (*ControllerCap
 	if features.Trigger && !caps.TriggerLeft && !caps.TriggerRight {
 		caps.TriggerLeft, caps.TriggerRight = true, true
 	}
+
 	for slot, present := range features.Macros {
 		if present {
+			caps.MacroSlotIDs = append(caps.MacroSlotIDs, slot)
 			caps.MacroNames = append(caps.MacroNames, golinker.MacroSlotName(slot))
 		}
 	}
+
 	if mappings, err := s.device.ReadButtonMappings(ctx); err == nil {
 		caps.Buttons = append([]KeyCode(nil), mappings.Physical...)
+		s.configMu.Lock()
+		s.cachedButtons = cloneButtonMappings(mappings)
+		s.configMu.Unlock()
 	}
+
 	if features.Turbo {
 		if turbo, err := s.device.ReadTurboSettings(ctx); err == nil {
 			caps.TurboKeys = append([]KeyCode(nil), turbo.Supported...)
+			s.configMu.Lock()
+			s.cachedTurbo = cloneTurboSettings(turbo)
+			s.configMu.Unlock()
 		}
 	}
+
 	return caps, nil
 }
 
@@ -253,8 +298,15 @@ func (s *keyLinkerSession) ReadConfig(ctx context.Context) (*ControllerConfig, e
 		return nil, err
 	}
 
+	s.configMu.Lock()
+	buttons := cloneButtonMappings(s.cachedButtons)
+	turbo := cloneTurboSettings(s.cachedTurbo)
+	s.configMu.Unlock()
+
 	config := &ControllerConfig{}
-	if config.Buttons, err = s.device.ReadButtonMappings(ctx); err != nil {
+	if buttons != nil {
+		config.Buttons = buttons
+	} else if config.Buttons, err = s.device.ReadButtonMappings(ctx); err != nil {
 		return nil, fmt.Errorf("buttons: %w", err)
 	}
 	if caps.JoystickLeft || caps.JoystickRight || caps.Joystick3D {
@@ -268,7 +320,9 @@ func (s *keyLinkerSession) ReadConfig(ctx context.Context) (*ControllerConfig, e
 		}
 	}
 	if caps.Turbo {
-		if config.Turbo, err = s.device.ReadTurboSettings(ctx); err != nil {
+		if turbo != nil {
+			config.Turbo = turbo
+		} else if config.Turbo, err = s.device.ReadTurboSettings(ctx); err != nil {
 			return nil, fmt.Errorf("turbo: %w", err)
 		}
 	}
@@ -287,7 +341,14 @@ func (s *keyLinkerSession) ReadConfig(ctx context.Context) (*ControllerConfig, e
 		if err != nil {
 			return nil, fmt.Errorf("macros: %w", err)
 		}
-		for slot := 0; slot < 8; slot++ {
+		config.MacroLayout = append(MacroLayout(nil), layout...)
+		slots := caps.MacroSlotIDs
+		if len(slots) == 0 {
+			for slot := 0; slot < caps.MacroSlots && slot < 8; slot++ {
+				slots = append(slots, slot)
+			}
+		}
+		for _, slot := range slots {
 			raw, err := s.device.ReadMacroRaw(ctx, slot)
 			if err != nil {
 				continue
@@ -308,6 +369,9 @@ func (s *keyLinkerSession) ApplyConfig(ctx context.Context, config ControllerCon
 		if err := s.device.WriteButtonMappings(ctx, *config.Buttons); err != nil {
 			return fmt.Errorf("buttons: %w", err)
 		}
+		s.configMu.Lock()
+		s.cachedButtons = nil
+		s.configMu.Unlock()
 	}
 	if config.Sticks != nil {
 		sticks := *config.Sticks
@@ -341,6 +405,9 @@ func (s *keyLinkerSession) ApplyConfig(ctx context.Context, config ControllerCon
 		if err := s.device.WriteTurboSettings(ctx, turbo); err != nil {
 			return fmt.Errorf("turbo: %w", err)
 		}
+		s.configMu.Lock()
+		s.cachedTurbo = nil
+		s.configMu.Unlock()
 	}
 	if config.Motors != nil {
 		if err := s.device.WriteMotorConfig(ctx, *config.Motors); err != nil {

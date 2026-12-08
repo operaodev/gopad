@@ -196,6 +196,8 @@ Adding a protocol means adding its constant, an opener and a `ProtocolSession` i
 
 `FirmwareStatus` is read separately because it queries the KeyLinker product service. The UI can render the local capabilities immediately while the firmware cells are loading.
 
+`ControllerConfig.MacroLayout` is read-only editing context returned by `ReadConfig`; `ApplyConfig` ignores it. It lets the app render macro step keys before any macro exists.
+
 `ControllerConfig` uses nil sections to mean **leave unchanged**:
 
 ```go
@@ -210,7 +212,7 @@ type ControllerConfig struct {
 }
 ```
 
-`ApplyConfig` writes only the non-nil sections and includes **macros** from the start. For sticks, triggers and turbo it reads the current settings first to preserve firmware bytes that are not decoded yet. Macro writes reuse the controller's macro layout.
+`ApplyConfig` writes only the non-nil sections and includes **macros** from the start. For sticks, triggers and turbo it reads the current settings first to preserve firmware bytes that are not decoded yet. Macro writes reuse the controller's macro layout. A macro step is a hold followed by an optional release pause; the wire writer emits the required no-button release row. GoPad saves hardware macros as one-shot because the loop header bytes are not decoded.
 
 The KeyLinker implementation lives in `keylinker.go` and adapts SimpleBLE characteristics to GoLinker's transport. It subscribes to notifications, writes encrypted frames, and closes the session on disconnect without owning the BLE connection.
 

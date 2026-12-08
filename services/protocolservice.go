@@ -16,15 +16,55 @@ var ErrNotConnected = errors.New("no controller connected")
 // types are aliased here so callers do not depend on the implementation
 // package.
 type (
-	KeyCode         = golinker.KeyCode
-	ButtonMapping   = golinker.ButtonMapping
-	ButtonMappings  = golinker.ButtonMappings
-	StickSettings   = golinker.StickSettings
-	TriggerSettings = golinker.TriggerSettings
-	TurboSettings   = golinker.TurboSettings
-	MotorConfig     = golinker.MotorConfig
-	Light           = golinker.Light
-	Macro           = golinker.Macro
+	KeyCode             = golinker.KeyCode
+	ButtonMapping       = golinker.ButtonMapping
+	ButtonMappings      = golinker.ButtonMappings
+	StickSideSettings   = golinker.StickSideSettings
+	StickSettings       = golinker.StickSettings
+	TriggerSideSettings = golinker.TriggerSideSettings
+	TriggerSettings     = golinker.TriggerSettings
+	TurboMode           = golinker.TurboMode
+	TurboKey            = golinker.TurboKey
+	TurboSettings       = golinker.TurboSettings
+	MotorConfig         = golinker.MotorConfig
+	Light               = golinker.Light
+	MacroStep           = golinker.MacroStep
+	MacroLayout         = golinker.MacroLayout
+	Macro               = golinker.Macro
+)
+
+const (
+	KeyA         = golinker.KeyA
+	KeyB         = golinker.KeyB
+	KeyX         = golinker.KeyX
+	KeyY         = golinker.KeyY
+	KeyLB        = golinker.KeyLB
+	KeyRB        = golinker.KeyRB
+	KeyLT        = golinker.KeyLT
+	KeyRT        = golinker.KeyRT
+	KeySelect    = golinker.KeySelect
+	KeyStart     = golinker.KeyStart
+	KeyL3        = golinker.KeyL3
+	KeyR3        = golinker.KeyR3
+	KeyDpadDown  = golinker.KeyDpadDown
+	KeyDpadUp    = golinker.KeyDpadUp
+	KeyDpadRight = golinker.KeyDpadRight
+	KeyDpadLeft  = golinker.KeyDpadLeft
+	KeyHome      = golinker.KeyHome
+	KeyL3D       = golinker.KeyL3D
+	KeyR3D       = golinker.KeyR3D
+	KeyL4        = golinker.KeyL4
+	KeyR4        = golinker.KeyR4
+	KeyL5        = golinker.KeyL5
+	KeyR5        = golinker.KeyR5
+	KeyML        = golinker.KeyML
+	KeyMR        = golinker.KeyMR
+	KeySensor    = golinker.KeySensor
+	KeyNone      = golinker.KeyNone
+
+	TurboNone      = golinker.TurboNone
+	TurboManual    = golinker.TurboManual
+	TurboAutomatic = golinker.TurboAutomatic
 )
 
 // ControllerCapabilities describes what a connected controller exposes.
@@ -48,8 +88,9 @@ type ControllerCapabilities struct {
 
 	MotorCount int
 
-	MacroSlots int
-	MacroNames []string
+	MacroSlots   int
+	MacroSlotIDs []int
+	MacroNames   []string
 
 	LightZones int
 
@@ -72,6 +113,8 @@ type ControllerConfig struct {
 	Motors   *MotorConfig
 	Lights   []Light
 	Macros   []Macro
+	// MacroLayout is read-only context for editing macros; ApplyConfig ignores it.
+	MacroLayout MacroLayout
 }
 
 // FirmwareStatus is the controller's firmware compared with the latest

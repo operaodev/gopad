@@ -2,10 +2,12 @@ package services
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/operaodev/golinker"
 	ble "github.com/simpleble/simplegoble"
 )
 
@@ -16,9 +18,9 @@ func TestDetectProtocol(t *testing.T) {
 		want     Protocol
 		wantOK   bool
 	}{
-		{name: "keylinker primary", services: []ble.Service{{UUID: keyLinkerServiceUUID}}, want: ProtocolKeyLinker, wantOK: true},
-		{name: "keylinker secondary", services: []ble.Service{{UUID: keyLinkerSecondaryServiceUUID}}, want: ProtocolKeyLinker, wantOK: true},
-		{name: "case insensitive", services: []ble.Service{{UUID: strings.ToUpper(keyLinkerServiceUUID)}}, want: ProtocolKeyLinker, wantOK: true},
+		{name: "keylinker primary", services: []ble.Service{{UUID: golinker.ServiceUUID}}, want: ProtocolKeyLinker, wantOK: true},
+		{name: "keylinker secondary", services: []ble.Service{{UUID: golinker.SecondaryServiceUUID}}, want: ProtocolKeyLinker, wantOK: true},
+		{name: "case insensitive", services: []ble.Service{{UUID: strings.ToUpper(golinker.ServiceUUID)}}, want: ProtocolKeyLinker, wantOK: true},
 		{name: "unknown", services: []ble.Service{{UUID: "0000180f-0000-1000-8000-00805f9b34fb"}}, want: "", wantOK: false},
 		{name: "empty", services: nil, want: "", wantOK: false},
 	}
@@ -30,6 +32,22 @@ func TestDetectProtocol(t *testing.T) {
 				t.Fatalf("detectProtocol() = (%q, %v), want (%q, %v)", got, ok, tt.want, tt.wantOK)
 			}
 		})
+	}
+}
+
+func TestResetProtocolDetectionAllowsRescan(t *testing.T) {
+	service := NewDeviceService()
+	t.Cleanup(func() { _ = service.Close() })
+	device := &trackedDevice{
+		info:       Device{Identifier: "Pad", Address: "pad"},
+		lastDetect: time.Now(),
+	}
+	service.devices["pad"] = device
+
+	service.resetProtocolDetection()
+
+	if !device.lastDetect.IsZero() {
+		t.Fatalf("lastDetect = %v, want zero so the next advertisement re-reads services", device.lastDetect)
 	}
 }
 
@@ -109,6 +127,10 @@ func TestConnectRejectsUnknownProtocolBeforeConnecting(t *testing.T) {
 // TestConnectFirstCompatibleDevice uses the first device the service marks
 // with a known configuration protocol and verifies the connection.
 func TestConnectFirstCompatibleDevice(t *testing.T) {
+	if os.Getenv("GOPAD_PROTOCOL_HARDWARE") != "1" {
+		t.Skip("set GOPAD_PROTOCOL_HARDWARE=1 with a compatible controller connected")
+	}
+
 	service := NewDeviceService()
 	t.Cleanup(func() { _ = service.Close() })
 

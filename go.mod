@@ -6,6 +6,7 @@ require (
 	github.com/nsgo-dev/nsgo v0.5.0
 	github.com/operaodev/golinker v0.0.0
 	github.com/simpleble/simplegoble v1.4.0
+	golang.org/x/sys v0.50.0
 )
 
 replace github.com/operaodev/golinker => ../golinker
@@ -39,7 +40,6 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect

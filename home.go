@@ -1,8 +1,6 @@
 package main
 
 import (
-	"time"
-
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -39,14 +37,7 @@ func (m *appModel) sidebar() core.Node {
 			if !m.sidebarExpanded() {
 				width = core.Pt(56)
 			}
-			return core.Style{
-				Width: width,
-				Transition: core.Transition{
-					Duration:   180 * time.Millisecond,
-					Easing:     core.EaseOut,
-					Properties: core.TransitionLayout,
-				},
-			}
+			return core.Style{Width: width}
 		},
 		Children: []core.Node{
 			m.mainSidebar(),

@@ -79,6 +79,13 @@ configShutdown: Auto-off
 configShutdownOff: Never
 configSelectSource: Select a button
 configSelectSourceHint: Choose a physical button on the controller to change its output.
+configButtonListHint: Choose a button to see and change the output it sends.
+configRemapButton: "Remap {name}"
+configPressButtonHint: "Press the controller button you want to assign to {name}."
+configChooseFromList: Choose from list
+configChooseOutputHint: Pick the output this button sends.
+configPressButton: Press a button instead
+configCancel: Cancel
 configOutputFor: "Output for {name}"
 configCurrentOutput: Current output
 configMatchPhysical: Match physical
@@ -88,10 +95,16 @@ configOff: Off
 configManual: Manual
 configAutomatic: Automatic
 configTurboHint: Tap a button to cycle between Off, Manual and Automatic.
+configCombo: Combo
+configTiming: Timing
+configLightBehavior: Behavior
+configTimer: Timer
 configSpeed: Speed
 configGlobalKeys: Global keys
 configLightZone: "Zone {number}"
 configColor: Color
+configColorArea: Saturation and brightness
+configHue: Hue
 configColorWhite: White
 configColorRed: Red
 configColorOrange: Orange
@@ -110,6 +123,10 @@ configMacroStep: "Step {number}"
 configMacroAddStep: Add step
 configMacroDuplicate: Duplicate
 configMacroDelete: Delete
+configMacroDone: Done
+configMacroSteps: Steps
+configMacroEmpty: No steps yet.
+configMacroEditStep: Edit macro step
 configMacroPause: Pause
 configMacroHold: Hold
 configMacroReleaseHint: Each step releases its buttons after the hold and waits for its pause.

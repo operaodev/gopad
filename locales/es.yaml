@@ -79,6 +79,13 @@ configShutdown: Apagado automático
 configShutdownOff: Nunca
 configSelectSource: Selecciona un botón
 configSelectSourceHint: Elige un botón físico del mando para cambiar su salida.
+configButtonListHint: Elige un botón para ver y cambiar la salida que envía.
+configRemapButton: "Remapear {name}"
+configPressButtonHint: "Pulsa el botón del mando que quieres asignar a {name}."
+configChooseFromList: Elegir de la lista
+configChooseOutputHint: Elige la salida que enviará este botón.
+configPressButton: Pulsar un botón
+configCancel: Cancelar
 configOutputFor: "Salida para {name}"
 configCurrentOutput: Salida actual
 configMatchPhysical: Igual al físico
@@ -88,10 +95,16 @@ configOff: Desactivado
 configManual: Manual
 configAutomatic: Automático
 configTurboHint: Pulsa un botón para alternar entre Desactivado, Manual y Automático.
+configCombo: Combo
+configTiming: Tiempo
+configLightBehavior: Comportamiento
+configTimer: Temporizador
 configSpeed: Velocidad
 configGlobalKeys: Botones globales
 configLightZone: "Zona {number}"
 configColor: Color
+configColorArea: Saturación y brillo
+configHue: Tono
 configColorWhite: Blanco
 configColorRed: Rojo
 configColorOrange: Naranja
@@ -110,6 +123,10 @@ configMacroStep: "Paso {number}"
 configMacroAddStep: Añadir paso
 configMacroDuplicate: Duplicar
 configMacroDelete: Eliminar
+configMacroDone: Listo
+configMacroSteps: Pasos
+configMacroEmpty: Aún no hay pasos.
+configMacroEditStep: Editar paso de macro
 configMacroPause: Pausa
 configMacroHold: Mantener
 configMacroReleaseHint: Cada paso suelta sus botones al terminar la pulsación y espera su pausa.

@@ -43,16 +43,18 @@ func For(cx *core.Scope) Messages {
 // its method, for the TSX declarations of the messages
 // (tsx.RegisterMessages).
 var Parameters = map[string][]string{
-	"ConfigOutputFor": {"name"},
-	"ConfigLightZone": {"number"},
-	"ConfigMacroSlot": {"name"},
-	"ConfigMacroStep": {"number"},
-	"ConfigMs":        {"value"},
-	"ConfigSeconds":   {"value"},
-	"ConnectingTo":    {"name"},
-	"ConnectTo":       {"name"},
-	"RejectedDetail":  {"name"},
-	"ConnectedDetail": {"name"},
+	"ConfigRemapButton":     {"name"},
+	"ConfigPressButtonHint": {"name"},
+	"ConfigOutputFor":       {"name"},
+	"ConfigLightZone":       {"number"},
+	"ConfigMacroSlot":       {"name"},
+	"ConfigMacroStep":       {"number"},
+	"ConfigMs":              {"value"},
+	"ConfigSeconds":         {"value"},
+	"ConnectingTo":          {"name"},
+	"ConnectTo":             {"name"},
+	"RejectedDetail":        {"name"},
+	"ConnectedDetail":       {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -60,17 +62,19 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts           map[string]string
-	ConfigOutputFor func(name string) string
-	ConfigLightZone func(number string) string
-	ConfigMacroSlot func(name string) string
-	ConfigMacroStep func(number string) string
-	ConfigMs        func(value string) string
-	ConfigSeconds   func(value string) string
-	ConnectingTo    func(name string) string
-	ConnectTo       func(name string) string
-	RejectedDetail  func(name string) string
-	ConnectedDetail func(name string) string
+	Texts                 map[string]string
+	ConfigRemapButton     func(name string) string
+	ConfigPressButtonHint func(name string) string
+	ConfigOutputFor       func(name string) string
+	ConfigLightZone       func(number string) string
+	ConfigMacroSlot       func(name string) string
+	ConfigMacroStep       func(number string) string
+	ConfigMs              func(value string) string
+	ConfigSeconds         func(value string) string
+	ConnectingTo          func(name string) string
+	ConnectTo             func(name string) string
+	RejectedDetail        func(name string) string
+	ConnectedDetail       func(name string) string
 }
 
 var supplied = map[string]Translation{}
@@ -158,6 +162,11 @@ const (
 	textConfigShutdownOff
 	textConfigSelectSource
 	textConfigSelectSourceHint
+	textConfigButtonListHint
+	textConfigChooseFromList
+	textConfigChooseOutputHint
+	textConfigPressButton
+	textConfigCancel
 	textConfigCurrentOutput
 	textConfigMatchPhysical
 	textConfigKeyGamepad
@@ -166,9 +175,15 @@ const (
 	textConfigManual
 	textConfigAutomatic
 	textConfigTurboHint
+	textConfigCombo
+	textConfigTiming
+	textConfigLightBehavior
+	textConfigTimer
 	textConfigSpeed
 	textConfigGlobalKeys
 	textConfigColor
+	textConfigColorArea
+	textConfigHue
 	textConfigColorWhite
 	textConfigColorRed
 	textConfigColorOrange
@@ -185,6 +200,10 @@ const (
 	textConfigMacroAddStep
 	textConfigMacroDuplicate
 	textConfigMacroDelete
+	textConfigMacroDone
+	textConfigMacroSteps
+	textConfigMacroEmpty
+	textConfigMacroEditStep
 	textConfigMacroPause
 	textConfigMacroHold
 	textConfigMacroReleaseHint
@@ -358,6 +377,11 @@ var keyOfText = [numTexts]string{
 	"configShutdownOff",
 	"configSelectSource",
 	"configSelectSourceHint",
+	"configButtonListHint",
+	"configChooseFromList",
+	"configChooseOutputHint",
+	"configPressButton",
+	"configCancel",
 	"configCurrentOutput",
 	"configMatchPhysical",
 	"configKeyGamepad",
@@ -366,9 +390,15 @@ var keyOfText = [numTexts]string{
 	"configManual",
 	"configAutomatic",
 	"configTurboHint",
+	"configCombo",
+	"configTiming",
+	"configLightBehavior",
+	"configTimer",
 	"configSpeed",
 	"configGlobalKeys",
 	"configColor",
+	"configColorArea",
+	"configHue",
 	"configColorWhite",
 	"configColorRed",
 	"configColorOrange",
@@ -385,6 +415,10 @@ var keyOfText = [numTexts]string{
 	"configMacroAddStep",
 	"configMacroDuplicate",
 	"configMacroDelete",
+	"configMacroDone",
+	"configMacroSteps",
+	"configMacroEmpty",
+	"configMacroEditStep",
 	"configMacroPause",
 	"configMacroHold",
 	"configMacroReleaseHint",
@@ -556,6 +590,11 @@ var textsEn = i18n.NewTexts(""+
 	"Never"+
 	"Select a button"+
 	"Choose a physical button on the controller to change its output."+
+	"Choose a button to see and change the output it sends."+
+	"Choose from list"+
+	"Pick the output this button sends."+
+	"Press a button instead"+
+	"Cancel"+
 	"Current output"+
 	"Match physical"+
 	"Gamepad"+
@@ -564,9 +603,15 @@ var textsEn = i18n.NewTexts(""+
 	"Manual"+
 	"Automatic"+
 	"Tap a button to cycle between Off, Manual and Automatic."+
+	"Combo"+
+	"Timing"+
+	"Behavior"+
+	"Timer"+
 	"Speed"+
 	"Global keys"+
 	"Color"+
+	"Saturation and brightness"+
+	"Hue"+
 	"White"+
 	"Red"+
 	"Orange"+
@@ -583,6 +628,10 @@ var textsEn = i18n.NewTexts(""+
 	"Add step"+
 	"Duplicate"+
 	"Delete"+
+	"Done"+
+	"Steps"+
+	"No steps yet."+
+	"Edit macro step"+
 	"Pause"+
 	"Hold"+
 	"Each step releases its buttons after the hold and waits for its pause."+
@@ -751,6 +800,11 @@ var textsEn = i18n.NewTexts(""+
 		5,
 		15,
 		64,
+		54,
+		16,
+		34,
+		22,
+		6,
 		14,
 		14,
 		7,
@@ -760,8 +814,14 @@ var textsEn = i18n.NewTexts(""+
 		9,
 		56,
 		5,
+		6,
+		8,
+		5,
+		5,
 		11,
 		5,
+		25,
+		3,
 		5,
 		3,
 		6,
@@ -778,6 +838,10 @@ var textsEn = i18n.NewTexts(""+
 		8,
 		9,
 		6,
+		4,
+		5,
+		13,
+		15,
 		5,
 		4,
 		70,
@@ -949,6 +1013,11 @@ var textsEs = i18n.NewTexts(""+
 	"Nunca"+
 	"Selecciona un botón"+
 	"Elige un botón físico del mando para cambiar su salida."+
+	"Elige un botón para ver y cambiar la salida que envía."+
+	"Elegir de la lista"+
+	"Elige la salida que enviará este botón."+
+	"Pulsar un botón"+
+	"Cancelar"+
 	"Salida actual"+
 	"Igual al físico"+
 	"Mando"+
@@ -957,9 +1026,15 @@ var textsEs = i18n.NewTexts(""+
 	"Manual"+
 	"Automático"+
 	"Pulsa un botón para alternar entre Desactivado, Manual y Automático."+
+	"Combo"+
+	"Tiempo"+
+	"Comportamiento"+
+	"Temporizador"+
 	"Velocidad"+
 	"Botones globales"+
 	"Color"+
+	"Saturación y brillo"+
+	"Tono"+
 	"Blanco"+
 	"Rojo"+
 	"Naranja"+
@@ -976,6 +1051,10 @@ var textsEs = i18n.NewTexts(""+
 	"Añadir paso"+
 	"Duplicar"+
 	"Eliminar"+
+	"Listo"+
+	"Pasos"+
+	"Aún no hay pasos."+
+	"Editar paso de macro"+
 	"Pausa"+
 	"Mantener"+
 	"Cada paso suelta sus botones al terminar la pulsación y espera su pausa."+
@@ -1144,6 +1223,11 @@ var textsEs = i18n.NewTexts(""+
 		5,
 		20,
 		57,
+		56,
+		18,
+		41,
+		16,
+		8,
 		13,
 		16,
 		5,
@@ -1152,9 +1236,15 @@ var textsEs = i18n.NewTexts(""+
 		6,
 		11,
 		70,
+		5,
+		6,
+		14,
+		12,
 		9,
 		16,
 		5,
+		20,
+		4,
 		6,
 		4,
 		7,
@@ -1171,6 +1261,10 @@ var textsEs = i18n.NewTexts(""+
 		12,
 		8,
 		8,
+		5,
+		5,
+		18,
+		20,
 		5,
 		8,
 		73,
@@ -1313,6 +1407,12 @@ func Supply(lang string, t Translation) {
 		}
 	}
 	s := supplied[lang]
+	if t.ConfigRemapButton != nil {
+		s.ConfigRemapButton = t.ConfigRemapButton
+	}
+	if t.ConfigPressButtonHint != nil {
+		s.ConfigPressButtonHint = t.ConfigPressButtonHint
+	}
 	if t.ConfigOutputFor != nil {
 		s.ConfigOutputFor = t.ConfigOutputFor
 	}
@@ -1969,6 +2069,87 @@ func ConfigSelectSourceHint(cx *core.Scope) string { return For(cx).ConfigSelect
 // ConfigSelectSourceHint is the package's ConfigSelectSourceHint in the language of msgs.
 func (msgs Messages) ConfigSelectSourceHint() string { return msgs.text(textConfigSelectSourceHint) }
 
+// ConfigButtonListHint says "Choose a button to see and change the output it sends."
+// in the language the app shows under cx.
+func ConfigButtonListHint(cx *core.Scope) string { return For(cx).ConfigButtonListHint() }
+
+// ConfigButtonListHint is the package's ConfigButtonListHint in the language of msgs.
+func (msgs Messages) ConfigButtonListHint() string { return msgs.text(textConfigButtonListHint) }
+
+// ConfigRemapButton says "Remap {name}"
+// in the language the app shows under cx.
+func ConfigRemapButton(cx *core.Scope, name string) string { return For(cx).ConfigRemapButton(name) }
+
+// ConfigRemapButton is the package's ConfigRemapButton in the language of msgs.
+func (msgs Messages) ConfigRemapButton(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigRemapButton(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigRemapButton; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Remap " + msgs.arg(name)
+		case "es":
+			return "Remapear " + name
+		}
+	}
+}
+
+// ConfigPressButtonHint says "Press the controller button you want to assign to {name}."
+// in the language the app shows under cx.
+func ConfigPressButtonHint(cx *core.Scope, name string) string {
+	return For(cx).ConfigPressButtonHint(name)
+}
+
+// ConfigPressButtonHint is the package's ConfigPressButtonHint in the language of msgs.
+func (msgs Messages) ConfigPressButtonHint(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigPressButtonHint(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigPressButtonHint; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Press the controller button you want to assign to " + msgs.arg(name) + "."
+		case "es":
+			return "Pulsa el botón del mando que quieres asignar a " + name + "."
+		}
+	}
+}
+
+// ConfigChooseFromList says "Choose from list"
+// in the language the app shows under cx.
+func ConfigChooseFromList(cx *core.Scope) string { return For(cx).ConfigChooseFromList() }
+
+// ConfigChooseFromList is the package's ConfigChooseFromList in the language of msgs.
+func (msgs Messages) ConfigChooseFromList() string { return msgs.text(textConfigChooseFromList) }
+
+// ConfigChooseOutputHint says "Pick the output this button sends."
+// in the language the app shows under cx.
+func ConfigChooseOutputHint(cx *core.Scope) string { return For(cx).ConfigChooseOutputHint() }
+
+// ConfigChooseOutputHint is the package's ConfigChooseOutputHint in the language of msgs.
+func (msgs Messages) ConfigChooseOutputHint() string { return msgs.text(textConfigChooseOutputHint) }
+
+// ConfigPressButton says "Press a button instead"
+// in the language the app shows under cx.
+func ConfigPressButton(cx *core.Scope) string { return For(cx).ConfigPressButton() }
+
+// ConfigPressButton is the package's ConfigPressButton in the language of msgs.
+func (msgs Messages) ConfigPressButton() string { return msgs.text(textConfigPressButton) }
+
+// ConfigCancel says "Cancel"
+// in the language the app shows under cx.
+func ConfigCancel(cx *core.Scope) string { return For(cx).ConfigCancel() }
+
+// ConfigCancel is the package's ConfigCancel in the language of msgs.
+func (msgs Messages) ConfigCancel() string { return msgs.text(textConfigCancel) }
+
 // ConfigOutputFor says "Output for {name}"
 // in the language the app shows under cx.
 func ConfigOutputFor(cx *core.Scope, name string) string { return For(cx).ConfigOutputFor(name) }
@@ -2047,6 +2228,34 @@ func ConfigTurboHint(cx *core.Scope) string { return For(cx).ConfigTurboHint() }
 // ConfigTurboHint is the package's ConfigTurboHint in the language of msgs.
 func (msgs Messages) ConfigTurboHint() string { return msgs.text(textConfigTurboHint) }
 
+// ConfigCombo says "Combo"
+// in the language the app shows under cx.
+func ConfigCombo(cx *core.Scope) string { return For(cx).ConfigCombo() }
+
+// ConfigCombo is the package's ConfigCombo in the language of msgs.
+func (msgs Messages) ConfigCombo() string { return msgs.text(textConfigCombo) }
+
+// ConfigTiming says "Timing"
+// in the language the app shows under cx.
+func ConfigTiming(cx *core.Scope) string { return For(cx).ConfigTiming() }
+
+// ConfigTiming is the package's ConfigTiming in the language of msgs.
+func (msgs Messages) ConfigTiming() string { return msgs.text(textConfigTiming) }
+
+// ConfigLightBehavior says "Behavior"
+// in the language the app shows under cx.
+func ConfigLightBehavior(cx *core.Scope) string { return For(cx).ConfigLightBehavior() }
+
+// ConfigLightBehavior is the package's ConfigLightBehavior in the language of msgs.
+func (msgs Messages) ConfigLightBehavior() string { return msgs.text(textConfigLightBehavior) }
+
+// ConfigTimer says "Timer"
+// in the language the app shows under cx.
+func ConfigTimer(cx *core.Scope) string { return For(cx).ConfigTimer() }
+
+// ConfigTimer is the package's ConfigTimer in the language of msgs.
+func (msgs Messages) ConfigTimer() string { return msgs.text(textConfigTimer) }
+
 // ConfigSpeed says "Speed"
 // in the language the app shows under cx.
 func ConfigSpeed(cx *core.Scope) string { return For(cx).ConfigSpeed() }
@@ -2089,6 +2298,20 @@ func ConfigColor(cx *core.Scope) string { return For(cx).ConfigColor() }
 
 // ConfigColor is the package's ConfigColor in the language of msgs.
 func (msgs Messages) ConfigColor() string { return msgs.text(textConfigColor) }
+
+// ConfigColorArea says "Saturation and brightness"
+// in the language the app shows under cx.
+func ConfigColorArea(cx *core.Scope) string { return For(cx).ConfigColorArea() }
+
+// ConfigColorArea is the package's ConfigColorArea in the language of msgs.
+func (msgs Messages) ConfigColorArea() string { return msgs.text(textConfigColorArea) }
+
+// ConfigHue says "Hue"
+// in the language the app shows under cx.
+func ConfigHue(cx *core.Scope) string { return For(cx).ConfigHue() }
+
+// ConfigHue is the package's ConfigHue in the language of msgs.
+func (msgs Messages) ConfigHue() string { return msgs.text(textConfigHue) }
 
 // ConfigColorWhite says "White"
 // in the language the app shows under cx.
@@ -2245,6 +2468,34 @@ func ConfigMacroDelete(cx *core.Scope) string { return For(cx).ConfigMacroDelete
 
 // ConfigMacroDelete is the package's ConfigMacroDelete in the language of msgs.
 func (msgs Messages) ConfigMacroDelete() string { return msgs.text(textConfigMacroDelete) }
+
+// ConfigMacroDone says "Done"
+// in the language the app shows under cx.
+func ConfigMacroDone(cx *core.Scope) string { return For(cx).ConfigMacroDone() }
+
+// ConfigMacroDone is the package's ConfigMacroDone in the language of msgs.
+func (msgs Messages) ConfigMacroDone() string { return msgs.text(textConfigMacroDone) }
+
+// ConfigMacroSteps says "Steps"
+// in the language the app shows under cx.
+func ConfigMacroSteps(cx *core.Scope) string { return For(cx).ConfigMacroSteps() }
+
+// ConfigMacroSteps is the package's ConfigMacroSteps in the language of msgs.
+func (msgs Messages) ConfigMacroSteps() string { return msgs.text(textConfigMacroSteps) }
+
+// ConfigMacroEmpty says "No steps yet."
+// in the language the app shows under cx.
+func ConfigMacroEmpty(cx *core.Scope) string { return For(cx).ConfigMacroEmpty() }
+
+// ConfigMacroEmpty is the package's ConfigMacroEmpty in the language of msgs.
+func (msgs Messages) ConfigMacroEmpty() string { return msgs.text(textConfigMacroEmpty) }
+
+// ConfigMacroEditStep says "Edit macro step"
+// in the language the app shows under cx.
+func ConfigMacroEditStep(cx *core.Scope) string { return For(cx).ConfigMacroEditStep() }
+
+// ConfigMacroEditStep is the package's ConfigMacroEditStep in the language of msgs.
+func (msgs Messages) ConfigMacroEditStep() string { return msgs.text(textConfigMacroEditStep) }
 
 // ConfigMacroPause says "Pause"
 // in the language the app shows under cx.

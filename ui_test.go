@@ -12,6 +12,8 @@ import (
 	"github.com/nsgo-dev/nsgo/gamepad"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/operaodev/gopad/services"
+	configui "github.com/operaodev/gopad/ui/screens/configuration"
+	"github.com/operaodev/gopad/ui/theme"
 )
 
 // fakeDeviceService answers the app without touching Bluetooth.
@@ -290,7 +292,7 @@ func defaultControllerConfig() *services.ControllerConfig {
 	}
 	motors := services.MotorConfig{Left: 180, Right: 180, LeftShock: 120, RightShock: 120}
 	_ = motors.SetShutdownAfter(5 * time.Minute)
-	layout := defaultMacroLayout()
+	layout := configui.DefaultMacroLayout()
 	macro := services.Macro{
 		Slot:   0,
 		Loop:   100 * time.Millisecond,
@@ -361,7 +363,7 @@ func startAppWith(t *testing.T, service deviceConnector, locale string, opts ...
 	options := append([]nsgotest.Option{nsgotest.Locale(locale)}, opts...)
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		cx.SetAppearance(core.AppearanceDark)
-		cx.SetTheme(gopadTheme())
+		cx.SetTheme(theme.Theme())
 		return newAppModel(cx, service).view()
 	}, options...)
 }
@@ -761,14 +763,17 @@ func TestButtonRemapSavesOnlyButtons(t *testing.T) {
 	app.Press("id:config-buttons-trigger")
 	app.WaitFor("id:config-buttons-editor", time.Second)
 	app.Press("id:config-source-0")
-	app.WaitFor("text:Output for A", time.Second)
+	app.WaitFor("id:config-button-capture", time.Second)
+	app.Press("id:config-button-capture-list")
+	app.WaitFor("id:config-button-capture-gamepad-2", time.Second)
 	if app.Exists("text:Keyboard") {
 		t.Fatal("the button palette still offers keyboard outputs")
 	}
-	if app.Exists("id:config-button-key-gamepad-18") || app.Exists("id:config-button-key-gamepad-19") {
+	if app.Exists("id:config-button-capture-gamepad-18") || app.Exists("id:config-button-capture-gamepad-19") {
 		t.Fatal("the button palette still offers joystick axes as outputs")
 	}
-	app.Press("id:config-button-key-gamepad-2")
+	app.Press("id:config-button-capture-gamepad-2")
+	app.WaitForGone("id:config-button-capture", time.Second)
 	app.Press("id:config-save")
 	app.WaitFor("text:Saved", time.Second)
 
@@ -784,6 +789,36 @@ func TestButtonRemapSavesOnlyButtons(t *testing.T) {
 	}
 }
 
+func TestButtonRemapCapturesControllerPress(t *testing.T) {
+	service := connectedFakeService()
+	app := startAppWith(t, service, "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Press("id:config-source-0")
+	app.WaitFor("id:config-button-capture", time.Second)
+	app.SetGamepadButton(0, gamepad.ButtonWest, 1)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+	app.WaitForGone("id:config-button-capture", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Buttons == nil {
+		t.Fatalf("applied configs = %#v, want one button save", applied)
+	}
+	if got := applied[0].Buttons.Pairs[0].Output; got != services.KeyX {
+		t.Fatalf("captured output = %v, want X", got)
+	}
+}
+
 func TestConfigurationResetDiscardsChanges(t *testing.T) {
 	app := startApp(t, connectedFakeService(), "en")
 	openControllerConfiguration(t, app)
@@ -792,8 +827,10 @@ func TestConfigurationResetDiscardsChanges(t *testing.T) {
 	app.Press("id:config-buttons-trigger")
 	app.WaitFor("id:config-buttons-editor", time.Second)
 	app.Press("id:config-source-0")
-	app.WaitFor("text:Output for A", time.Second)
-	app.Press("id:config-button-key-gamepad-2")
+	app.WaitFor("id:config-button-capture", time.Second)
+	app.Press("id:config-button-capture-list")
+	app.WaitFor("id:config-button-capture-gamepad-2", time.Second)
+	app.Press("id:config-button-capture-gamepad-2")
 	app.WaitFor("text:Unsaved changes", time.Second)
 	app.Press("id:config-reset")
 	app.WaitForGone("text:Unsaved changes", time.Second)
@@ -852,7 +889,7 @@ func TestConfigurationSectionsSaveOnlyTheirSection(t *testing.T) {
 	if applied[2].Motors == nil {
 		t.Fatal("vibration save did not include motors")
 	}
-	if applied[3].Turbo == nil || turboMode(applied[3].Turbo.Keys, services.KeyA) != services.TurboAutomatic {
+	if applied[3].Turbo == nil || configui.TurboMode(applied[3].Turbo.Keys, services.KeyA) != services.TurboAutomatic {
 		t.Fatalf("turbo save = %#v, want automatic A", applied[3].Turbo)
 	}
 	if len(applied[4].Lights) != 2 || applied[4].Lights[0].G != 210 {
@@ -884,6 +921,128 @@ func TestConfigurationSectionsSaveOnlyTheirSection(t *testing.T) {
 		if sections != 1 {
 			t.Fatalf("save %d wrote %d sections", i, sections)
 		}
+	}
+}
+
+func TestTurboEditorUsesIconsWithoutGlobalKeys(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-turbo-trigger")
+	app.WaitFor("id:config-turbo-editor", time.Second)
+	if app.Exists("id:config-turbo-global-0") {
+		t.Fatal("the turbo editor still shows global keys")
+	}
+	if got := app.Find("id:config-turbo-key-1").Props.Label; got != "A: Manual" {
+		t.Fatalf("turbo key label = %q, want A: Manual", got)
+	}
+	app.Press("id:config-turbo-key-1")
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Turbo == nil {
+		t.Fatalf("applied configs = %#v, want one turbo save", applied)
+	}
+	if got := configui.TurboMode(applied[0].Turbo.Keys, services.KeyA); got != services.TurboAutomatic {
+		t.Fatalf("turbo A mode = %v, want automatic", got)
+	}
+	if got := applied[0].Turbo.GlobalKeys; got != [2]services.KeyCode{services.KeyStart, services.KeySelect} {
+		t.Fatalf("turbo global keys = %v, want them preserved", got)
+	}
+}
+
+func TestLightsSingleZoneHidesZonePicker(t *testing.T) {
+	service := connectedFakeService()
+	config := defaultControllerConfig()
+	config.Lights = config.Lights[:1]
+	service.protocolConfig = config
+
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+
+	if app.Exists("id:config-light-zone-0") {
+		t.Fatal("a single lighting zone still shows a zone picker")
+	}
+	if app.Exists("id:config-light-apply-all") {
+		t.Fatal("a single lighting zone still offers apply to all zones")
+	}
+	app.Find("id:config-light-sv")
+	app.Find("id:config-light-hue")
+}
+
+func TestLightColorAreaChangesRGB(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+
+	app.DragAt("id:config-light-sv", core.Point{X: 30, Y: 30})
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Lights) == 0 {
+		t.Fatalf("applied configs = %#v, want one lighting save", applied)
+	}
+	light := applied[0].Lights[0]
+	if light.R == 52 && light.G == 120 && light.B == 255 {
+		t.Fatalf("color area press left the color unchanged: %d, %d, %d", light.R, light.G, light.B)
+	}
+}
+
+func TestLightColorAreaDragChangesRGB(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+
+	app.Drag("id:config-light-sv", core.Point{X: -60, Y: -60}, core.Point{X: 60, Y: 60})
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Lights) == 0 {
+		t.Fatalf("applied configs = %#v, want one lighting save", applied)
+	}
+	light := applied[0].Lights[0]
+	if light.R == 52 && light.G == 120 && light.B == 255 {
+		t.Fatalf("color area drag left the color unchanged: %d, %d, %d", light.R, light.G, light.B)
+	}
+}
+
+func TestLightHueChangesRGB(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+
+	app.Drag("id:config-light-hue", core.Point{X: -40, Y: 0}, core.Point{X: 40, Y: 0})
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Lights) == 0 {
+		t.Fatalf("applied configs = %#v, want one lighting save", applied)
+	}
+	light := applied[0].Lights[0]
+	if light.R == 52 && light.G == 120 && light.B == 255 {
+		t.Fatalf("hue drag left the color unchanged: %d, %d, %d", light.R, light.G, light.B)
 	}
 }
 
@@ -1158,16 +1317,6 @@ func TestRightStickAdjustmentsStayOnTheRight(t *testing.T) {
 	}
 }
 
-func TestAnalogTriggerValuePicksTheRightSide(t *testing.T) {
-	input := stickInputState{LeftTrigger: 0.25, RightTrigger: 0.75}
-	if got := analogTriggerValue(input, true); got != 0.25 {
-		t.Fatalf("left trigger = %v, want 0.25", got)
-	}
-	if got := analogTriggerValue(input, false); got != 0.75 {
-		t.Fatalf("right trigger = %v, want 0.75", got)
-	}
-}
-
 func TestRangeSliderHighHandleMapsToRange(t *testing.T) {
 	service := connectedFakeService()
 	app := startApp(t, service, "en")
@@ -1291,11 +1440,17 @@ func TestMacroEditorAddsStepAndSaves(t *testing.T) {
 
 	app.Press("id:config-macros-trigger")
 	app.WaitFor("id:config-macros-editor", time.Second)
-	app.Press("id:config-macro-step-1-key-2")
+	app.Press("id:config-macro-step-1")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+	app.Press("id:config-macro-step-1-key-3")
+	app.Press("id:config-macro-step-done")
+	app.WaitForGone("id:config-macro-step-dialog", time.Second)
 	app.Press("id:config-macro-add-step")
 	app.WaitFor("id:config-macro-step-2", time.Second)
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
 	app.Press("id:config-macro-step-2-up")
 	app.Press("id:config-macro-step-2-key-3")
+	app.Press("id:config-macro-step-done")
 	app.Press("id:config-save")
 	app.WaitFor("text:Saved", time.Second)
 
@@ -1318,6 +1473,20 @@ func TestMacroEditorAddsStepAndSaves(t *testing.T) {
 	}
 }
 
+func TestMacroSlotsSwitch(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-slot-1")
+	app.WaitFor("text:Macro M2", time.Second)
+	app.Press("id:config-macro-slot-0")
+	app.WaitFor("text:Macro M1", time.Second)
+}
+
 func TestMacroSaveFiltersTrailingEmptySteps(t *testing.T) {
 	service := connectedFakeService()
 	app := startApp(t, service, "en")
@@ -1327,6 +1496,8 @@ func TestMacroSaveFiltersTrailingEmptySteps(t *testing.T) {
 	app.Press("id:config-macros-trigger")
 	app.WaitFor("id:config-macros-editor", time.Second)
 	app.Press("id:config-macro-add-step")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+	app.Press("id:config-macro-step-done")
 	app.Press("id:config-save")
 	app.WaitFor("text:Saved", time.Second)
 
@@ -1462,6 +1633,7 @@ func TestSidebarCollapsesOnNarrowWindow(t *testing.T) {
 
 	app.Resize(480, 720)
 	app.WaitForGone("id:sidebar-devices-label", time.Second)
+	app.Advance(250 * time.Millisecond)
 	if width := app.Find("id:sidebar").Bounds().Size.Width; width > 100 {
 		t.Fatalf("narrow sidebar width = %.0f, want 56", width)
 	}
@@ -1471,6 +1643,7 @@ func TestSidebarCollapsesOnNarrowWindow(t *testing.T) {
 
 	app.Resize(980, 760)
 	app.WaitFor("id:sidebar-devices-label", time.Second)
+	app.Advance(250 * time.Millisecond)
 	if width := app.Find("id:sidebar").Bounds().Size.Width; width < 150 {
 		t.Fatalf("wide sidebar width = %.0f, want 224", width)
 	}
@@ -1486,11 +1659,13 @@ func TestSidebarToggles(t *testing.T) {
 	app.WaitFor("id:sidebar-devices-label", time.Second)
 	app.Press("id:sidebar-toggle")
 	app.WaitForGone("id:sidebar-devices-label", time.Second)
+	app.Advance(250 * time.Millisecond)
 	if width := app.Find("id:sidebar").Bounds().Size.Width; width > 100 {
 		t.Fatalf("collapsed sidebar width = %.0f, want 56", width)
 	}
 	app.Press("id:sidebar-toggle")
 	app.WaitFor("id:sidebar-devices-label", time.Second)
+	app.Advance(250 * time.Millisecond)
 	if width := app.Find("id:sidebar").Bounds().Size.Width; width < 150 {
 		t.Fatalf("expanded sidebar width = %.0f, want 224", width)
 	}
@@ -1825,9 +2000,12 @@ func TestScreenshotConfigurationEditors(t *testing.T) {
 
 	app.Press("id:config-buttons-trigger")
 	app.WaitFor("id:config-buttons-editor", time.Second)
-	app.Press("id:config-source-0")
-	app.WaitFor("text:Output for A", time.Second)
 	app.Screenshot("en/config-buttons")
+	app.Press("id:config-source-0")
+	app.WaitFor("id:config-button-capture", time.Second)
+	app.Screenshot("en/config-buttons-remap")
+	app.Press("id:config-button-capture-cancel")
+	app.WaitForGone("id:config-button-capture", time.Second)
 
 	app.Press("id:config-triggers-trigger")
 	app.WaitFor("id:config-triggers-editor", time.Second)
@@ -1848,6 +2026,11 @@ func TestScreenshotConfigurationEditors(t *testing.T) {
 	app.Press("id:config-macros-trigger")
 	app.WaitFor("id:config-macros-editor", time.Second)
 	app.Screenshot("en/config-macros")
+	app.Press("id:config-macro-step-0")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+	app.Screenshot("en/config-macros-step")
+	app.Press("id:config-macro-step-done")
+	app.WaitForGone("id:config-macro-step-dialog", time.Second)
 
 	app.Resize(390, 844)
 	app.WaitFor("id:config-macros-editor", time.Second)

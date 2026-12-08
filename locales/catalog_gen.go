@@ -133,9 +133,16 @@ const (
 	textConfigAdvanced
 	textConfigStickLive
 	textConfigStickWaiting
+	textConfigTriggerWaiting
 	textConfigCenter
 	textConfigRange
 	textConfigCurve
+	textConfigCurveDefault
+	textConfigCurveQuick
+	textConfigCurveSlow
+	textConfigCurveSmooth
+	textConfigCurveFine
+	textConfigCurveCustom
 	textConfigInvertX
 	textConfigInvertY
 	textConfigSwapSticks
@@ -323,9 +330,16 @@ var keyOfText = [numTexts]string{
 	"configAdvanced",
 	"configStickLive",
 	"configStickWaiting",
+	"configTriggerWaiting",
 	"configCenter",
 	"configRange",
 	"configCurve",
+	"configCurveDefault",
+	"configCurveQuick",
+	"configCurveSlow",
+	"configCurveSmooth",
+	"configCurveFine",
+	"configCurveCustom",
 	"configInvertX",
 	"configInvertY",
 	"configSwapSticks",
@@ -511,9 +525,16 @@ var textsEn = i18n.NewTexts(""+
 	"Advanced"+
 	"Live stick position"+
 	"Move the stick to see its live position."+
+	"Press the trigger to see its live position."+
 	"Center"+
 	"Range"+
 	"Curve"+
+	"Default"+
+	"Quick"+
+	"Slow"+
+	"Smooth"+
+	"Fine"+
+	"Custom"+
 	"Invert X"+
 	"Invert Y"+
 	"Swap sticks"+
@@ -696,9 +717,16 @@ var textsEn = i18n.NewTexts(""+
 		8,
 		19,
 		40,
+		43,
 		6,
 		5,
 		5,
+		7,
+		5,
+		4,
+		6,
+		4,
+		6,
 		8,
 		8,
 		11,
@@ -884,9 +912,16 @@ var textsEs = i18n.NewTexts(""+
 	"Avanzado"+
 	"Posición del joystick en vivo"+
 	"Mueve el joystick para ver su posición en vivo."+
+	"Presiona el gatillo para ver su posición en vivo."+
 	"Centro"+
 	"Rango"+
 	"Curva"+
+	"Predeterminada"+
+	"Rápida"+
+	"Lenta"+
+	"Suave"+
+	"Fina"+
+	"Personalizada"+
 	"Invertir X"+
 	"Invertir Y"+
 	"Intercambiar joysticks"+
@@ -1069,9 +1104,16 @@ var textsEs = i18n.NewTexts(""+
 		8,
 		30,
 		48,
+		50,
 		6,
 		5,
 		5,
+		14,
+		7,
+		5,
+		5,
+		4,
+		13,
 		10,
 		10,
 		22,
@@ -1734,6 +1776,13 @@ func ConfigStickWaiting(cx *core.Scope) string { return For(cx).ConfigStickWaiti
 // ConfigStickWaiting is the package's ConfigStickWaiting in the language of msgs.
 func (msgs Messages) ConfigStickWaiting() string { return msgs.text(textConfigStickWaiting) }
 
+// ConfigTriggerWaiting says "Press the trigger to see its live position."
+// in the language the app shows under cx.
+func ConfigTriggerWaiting(cx *core.Scope) string { return For(cx).ConfigTriggerWaiting() }
+
+// ConfigTriggerWaiting is the package's ConfigTriggerWaiting in the language of msgs.
+func (msgs Messages) ConfigTriggerWaiting() string { return msgs.text(textConfigTriggerWaiting) }
+
 // ConfigCenter says "Center"
 // in the language the app shows under cx.
 func ConfigCenter(cx *core.Scope) string { return For(cx).ConfigCenter() }
@@ -1754,6 +1803,48 @@ func ConfigCurve(cx *core.Scope) string { return For(cx).ConfigCurve() }
 
 // ConfigCurve is the package's ConfigCurve in the language of msgs.
 func (msgs Messages) ConfigCurve() string { return msgs.text(textConfigCurve) }
+
+// ConfigCurveDefault says "Default"
+// in the language the app shows under cx.
+func ConfigCurveDefault(cx *core.Scope) string { return For(cx).ConfigCurveDefault() }
+
+// ConfigCurveDefault is the package's ConfigCurveDefault in the language of msgs.
+func (msgs Messages) ConfigCurveDefault() string { return msgs.text(textConfigCurveDefault) }
+
+// ConfigCurveQuick says "Quick"
+// in the language the app shows under cx.
+func ConfigCurveQuick(cx *core.Scope) string { return For(cx).ConfigCurveQuick() }
+
+// ConfigCurveQuick is the package's ConfigCurveQuick in the language of msgs.
+func (msgs Messages) ConfigCurveQuick() string { return msgs.text(textConfigCurveQuick) }
+
+// ConfigCurveSlow says "Slow"
+// in the language the app shows under cx.
+func ConfigCurveSlow(cx *core.Scope) string { return For(cx).ConfigCurveSlow() }
+
+// ConfigCurveSlow is the package's ConfigCurveSlow in the language of msgs.
+func (msgs Messages) ConfigCurveSlow() string { return msgs.text(textConfigCurveSlow) }
+
+// ConfigCurveSmooth says "Smooth"
+// in the language the app shows under cx.
+func ConfigCurveSmooth(cx *core.Scope) string { return For(cx).ConfigCurveSmooth() }
+
+// ConfigCurveSmooth is the package's ConfigCurveSmooth in the language of msgs.
+func (msgs Messages) ConfigCurveSmooth() string { return msgs.text(textConfigCurveSmooth) }
+
+// ConfigCurveFine says "Fine"
+// in the language the app shows under cx.
+func ConfigCurveFine(cx *core.Scope) string { return For(cx).ConfigCurveFine() }
+
+// ConfigCurveFine is the package's ConfigCurveFine in the language of msgs.
+func (msgs Messages) ConfigCurveFine() string { return msgs.text(textConfigCurveFine) }
+
+// ConfigCurveCustom says "Custom"
+// in the language the app shows under cx.
+func ConfigCurveCustom(cx *core.Scope) string { return For(cx).ConfigCurveCustom() }
+
+// ConfigCurveCustom is the package's ConfigCurveCustom in the language of msgs.
+func (msgs Messages) ConfigCurveCustom() string { return msgs.text(textConfigCurveCustom) }
 
 // ConfigInvertX says "Invert X"
 // in the language the app shows under cx.

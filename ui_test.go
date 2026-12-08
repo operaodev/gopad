@@ -303,12 +303,12 @@ func defaultControllerConfig() *services.ControllerConfig {
 	return &services.ControllerConfig{
 		Buttons: &services.ButtonMappings{Pairs: pairs, Physical: physical},
 		Sticks: &services.StickSettings{
-			Left:  services.StickSideSettings{Center: 128, Range: 220, Curve: [4]byte{10, 80, 170, 240}},
-			Right: services.StickSideSettings{Center: 128, Range: 220, Curve: [4]byte{10, 80, 170, 240}},
+			Left:  services.StickSideSettings{Center: 15, Range: 15, Curve: services.AnalogCurve{85, 85, 170, 170}},
+			Right: services.StickSideSettings{Center: 15, Range: 15, Curve: services.AnalogCurve{85, 85, 170, 170}},
 		},
 		Triggers: &services.TriggerSettings{
-			Left:  services.TriggerSideSettings{Center: 20, Range: 235, Curve: [4]byte{0, 64, 160, 255}},
-			Right: services.TriggerSideSettings{Center: 20, Range: 235, Curve: [4]byte{0, 64, 160, 255}},
+			Left:  services.TriggerSideSettings{Center: 1, Range: 1, Curve: services.AnalogCurve{142, 142, 220, 157}},
+			Right: services.TriggerSideSettings{Center: 1, Range: 1, Curve: services.AnalogCurve{142, 142, 220, 157}},
 		},
 		Motors:      &motors,
 		Turbo:       &services.TurboSettings{Speed: 80, GlobalKeys: [2]services.KeyCode{services.KeyStart, services.KeySelect}, Supported: []services.KeyCode{services.KeyA, services.KeyB, services.KeyX, services.KeyLB}, Keys: []services.TurboKey{{Key: services.KeyA, Mode: services.TurboManual}, {Key: services.KeyB, Mode: services.TurboAutomatic}}},
@@ -633,9 +633,13 @@ func TestConfigureControllerChangesSidebar(t *testing.T) {
 	app.Press("id:gamepad-configure")
 	app.WaitFor("id:controller-config-screen", time.Second)
 
-	if app.Exists("id:main-sidebar") {
-		t.Fatal("main sidebar remained visible in controller configuration")
+	if !app.Exists("id:main-sidebar") {
+		t.Fatal("the main sidebar disappeared in controller configuration")
 	}
+	if width := app.Find("id:sidebar").Bounds().Size.Width; width > 100 {
+		t.Fatalf("main sidebar width = %.0f, want it collapsed", width)
+	}
+	app.Find("id:controller-config-sidebar")
 	labels := map[string]string{
 		"joysticks": "Joysticks",
 		"triggers":  "Triggers",
@@ -671,6 +675,9 @@ func TestConfigureControllerChangesSidebar(t *testing.T) {
 	app.WaitForGone("id:controller-config-screen", time.Second)
 	if !app.Exists("id:main-sidebar") {
 		t.Fatal("the configuration back button did not restore the main sidebar")
+	}
+	if width := app.Find("id:sidebar").Bounds().Size.Width; width < 100 {
+		t.Fatalf("main sidebar width = %.0f, want it expanded again", width)
 	}
 }
 
@@ -1037,6 +1044,156 @@ func openGamepadScreen(t *testing.T, app *nsgotest.App) {
 	app.WaitFor("id:connected", time.Second)
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:controller-preview", time.Second)
+}
+
+func TestCurveGraphDragUpdatesCurve(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-stick-left-curve", time.Second)
+
+	app.DragAt(
+		"id:config-stick-left-curve",
+		core.Point{X: 85, Y: 118},
+		core.Point{X: 0, Y: -40},
+		core.Point{X: 0, Y: -40},
+	)
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Sticks == nil {
+		t.Fatalf("applied config = %#v, want sticks", applied)
+	}
+	if got := applied[0].Sticks.Left.Curve[1]; got <= 80 {
+		t.Fatalf("left curve point = %d, want it dragged above 80", got)
+	}
+}
+
+func TestCurvePresetSelectionUpdatesCurve(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-stick-left-curve-preset", time.Second)
+
+	app.ScrollIntoView("id:config-stick-left-curve-preset")
+	app.Press("id:config-stick-left-curve-preset")
+	app.Press("id:config-stick-left-curve-preset-smooth")
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Sticks == nil {
+		t.Fatalf("applied config = %#v, want sticks", applied)
+	}
+	want, _ := services.AnalogCurvePresetSmooth.Preset()
+	if got := applied[0].Sticks.Left.Curve; got != want {
+		t.Fatalf("left curve = %v, want %v", got, want)
+	}
+}
+
+func TestCurvePresetRoundTrip(t *testing.T) {
+	want := map[services.AnalogCurvePreset]services.AnalogCurve{
+		services.AnalogCurvePresetDefault: {85, 85, 170, 170},
+		services.AnalogCurvePresetQuick:   {35, 35, 136, 204},
+		services.AnalogCurvePresetSlow:    {35, 35, 219, 145},
+		services.AnalogCurvePresetSmooth:  {142, 142, 220, 157},
+		services.AnalogCurvePresetFine:    {67, 67, 72, 106},
+	}
+	for preset, expected := range want {
+		values, ok := preset.Preset()
+		if !ok || values != expected {
+			t.Fatalf("preset %d = %v, %v; want %v, true", preset, values, ok, expected)
+		}
+		if got := values.PresetOf(); got != preset {
+			t.Fatalf("curve %v reads as preset %d, want %d", values, got, preset)
+		}
+	}
+	if _, ok := services.AnalogCurvePresetCustom.Preset(); ok {
+		t.Fatal("custom must not have fixed values")
+	}
+}
+
+func TestRightStickAdjustmentsStayOnTheRight(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-stick-right-range-low", time.Second)
+
+	app.Drag(
+		"id:config-stick-right-range-low",
+		core.Point{X: 40},
+		core.Point{X: 40},
+	)
+	app.WaitFor("text:Unsaved changes", time.Second)
+
+	app.ScrollIntoView("id:config-stick-right-curve-preset")
+	app.Press("id:config-stick-right-curve-preset")
+	app.Press("id:config-stick-right-curve-preset-quick")
+
+	app.Press("id:config-stick-right-invert-x")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Sticks == nil {
+		t.Fatalf("applied config = %#v, want sticks", applied)
+	}
+	sticks := applied[0].Sticks
+	defaultCurve := services.AnalogCurve{85, 85, 170, 170}
+	if sticks.Left.Center != 15 || sticks.Left.Range != 15 || sticks.Left.Curve != defaultCurve || sticks.Left.InvertX {
+		t.Fatalf("left stick changed with the right: %#v", sticks.Left)
+	}
+	quick, _ := services.AnalogCurvePresetQuick.Preset()
+	if sticks.Right.Center <= 15 {
+		t.Fatalf("right center = %d, want it dragged above 15", sticks.Right.Center)
+	}
+	if sticks.Right.Curve != quick {
+		t.Fatalf("right curve = %v, want %v", sticks.Right.Curve, quick)
+	}
+	if !sticks.Right.InvertX {
+		t.Fatal("right invert X = false, want true")
+	}
+}
+
+func TestAnalogTriggerValuePicksTheRightSide(t *testing.T) {
+	input := stickInputState{LeftTrigger: 0.25, RightTrigger: 0.75}
+	if got := analogTriggerValue(input, true); got != 0.25 {
+		t.Fatalf("left trigger = %v, want 0.25", got)
+	}
+	if got := analogTriggerValue(input, false); got != 0.75 {
+		t.Fatalf("right trigger = %v, want 0.75", got)
+	}
+}
+
+func TestRangeSliderHighHandleMapsToRange(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-stick-left-range-high", time.Second)
+
+	app.Drag(
+		"id:config-stick-left-range-high",
+		core.Point{X: -20},
+		core.Point{X: -20},
+	)
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Sticks == nil {
+		t.Fatalf("applied config = %#v, want sticks", applied)
+	}
+	sticks := applied[0].Sticks
+	if sticks.Left.Center != 15 {
+		t.Fatalf("center = %d, want the low handle to stay at 15", sticks.Left.Center)
+	}
+	if sticks.Left.Range <= 15 {
+		t.Fatalf("range = %d, want the high handle to raise it above 15", sticks.Left.Range)
+	}
 }
 
 func TestConfigurationSliderDragContinues(t *testing.T) {
@@ -1630,6 +1787,33 @@ func TestScreenshotConfigurationEditors(t *testing.T) {
 	app.Resize(390, 844)
 	app.WaitFor("id:config-macros-editor", time.Second)
 	app.Screenshot("en/config-macros-narrow")
+}
+
+// TestScreenshotCurveEditors saves the analog curve editors scrolled into view.
+func TestScreenshotCurveEditors(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.ScrollIntoView("id:config-stick-left-curve-preset")
+	app.Screenshot("en/config-sticks-curve")
+
+	app.Press("id:config-stick-left-curve-preset")
+	app.Screenshot("en/config-sticks-curve-presets")
+	app.Press("id:config-stick-left-curve-preset-smooth")
+	app.Screenshot("en/config-sticks-curve-smooth")
+
+	app.DragAt(
+		"id:config-stick-left-curve",
+		core.Point{X: 81, Y: 131},
+		core.Point{X: 0, Y: -50},
+		core.Point{X: 0, Y: -50},
+	)
+	app.Screenshot("en/config-sticks-curve-dragged")
+
+	app.Press("id:config-triggers-trigger")
+	app.WaitFor("id:config-triggers-editor", time.Second)
+	app.ScrollIntoView("id:config-trigger-left-curve-preset")
+	app.Screenshot("en/config-triggers-curve")
 }
 
 // TestScreenshotBluetoothOff saves the connection screen with Bluetooth off.

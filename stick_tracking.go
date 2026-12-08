@@ -10,23 +10,35 @@ import (
 	"github.com/operaodev/gopad/locales"
 )
 
-// stickInputState is the live position of both controller sticks.
+// stickInputState is the live position of both controller sticks and triggers.
 type stickInputState struct {
-	Connected bool
-	LeftX     float32
-	LeftY     float32
-	RightX    float32
-	RightY    float32
+	Connected    bool
+	LeftX        float32
+	LeftY        float32
+	RightX       float32
+	RightY       float32
+	LeftTrigger  float32
+	RightTrigger float32
+}
+
+// analogScreen reports whether the open screen shows live analog input.
+func (m *appModel) analogScreen() bool {
+	switch m.screen.Get() {
+	case screenConfigureJoysticks, screenConfigureTriggers:
+		return true
+	default:
+		return false
+	}
 }
 
 func (m *appModel) startStickTracking() {
-	if m.stickStop != nil || m.screen.Get() != screenConfigureJoysticks {
+	if m.stickStop != nil || !m.analogScreen() {
 		return
 	}
 	epoch := m.stickEpoch
 	var frame func(time.Time)
 	frame = func(time.Time) {
-		if epoch != m.stickEpoch || m.screen.Get() != screenConfigureJoysticks {
+		if epoch != m.stickEpoch || !m.analogScreen() {
 			if epoch == m.stickEpoch {
 				m.stickStop = nil
 			}
@@ -57,12 +69,21 @@ func (m *appModel) pollStickInput() {
 	}
 	m.stickGameID = pad.ID
 	m.stickInput.Set(stickInputState{
-		Connected: true,
-		LeftX:     pad.Axes[gamepad.AxisLeftX],
-		LeftY:     pad.Axes[gamepad.AxisLeftY],
-		RightX:    pad.Axes[gamepad.AxisRightX],
-		RightY:    pad.Axes[gamepad.AxisRightY],
+		Connected:    true,
+		LeftX:        pad.Axes[gamepad.AxisLeftX],
+		LeftY:        pad.Axes[gamepad.AxisLeftY],
+		RightX:       pad.Axes[gamepad.AxisRightX],
+		RightY:       pad.Axes[gamepad.AxisRightY],
+		LeftTrigger:  pad.Buttons[gamepad.ButtonLT],
+		RightTrigger: pad.Buttons[gamepad.ButtonRT],
 	})
+}
+
+func analogTriggerValue(input stickInputState, left bool) float32 {
+	if left {
+		return input.LeftTrigger
+	}
+	return input.RightTrigger
 }
 
 func (m *appModel) stickPositionDot(prefix string, left bool) core.Node {

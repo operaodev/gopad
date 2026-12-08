@@ -54,9 +54,16 @@ configRaw: Valor raw
 configAdvanced: Avanzado
 configStickLive: Posición del joystick en vivo
 configStickWaiting: Mueve el joystick para ver su posición en vivo.
+configTriggerWaiting: Presiona el gatillo para ver su posición en vivo.
 configCenter: Centro
 configRange: Rango
 configCurve: Curva
+configCurveDefault: Predeterminada
+configCurveQuick: Rápida
+configCurveSlow: Lenta
+configCurveSmooth: Suave
+configCurveFine: Fina
+configCurveCustom: Personalizada
 configInvertX: Invertir X
 configInvertY: Invertir Y
 configSwapSticks: Intercambiar joysticks

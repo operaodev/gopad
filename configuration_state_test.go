@@ -1,0 +1,107 @@
+package main
+
+import (
+	"testing"
+	"time"
+
+	"github.com/operaodev/gopad/services"
+)
+
+func TestCompactMacroKeepsPausesOnlyBeforeButtons(t *testing.T) {
+	steps := []services.MacroStep{
+		{Duration: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
+		{Duration: 20 * time.Millisecond},
+		{Duration: 20 * time.Millisecond},
+		{Duration: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},
+		{Duration: 20 * time.Millisecond},
+	}
+	got := compactMacroSteps(steps)
+	if len(got) != 3 {
+		t.Fatalf("compacted steps = %d, want 3", len(got))
+	}
+	if len(got[1].Buttons) != 0 || got[2].Buttons[0] != services.KeyB {
+		t.Fatalf("compacted macro = %+v", got)
+	}
+}
+
+func TestNormalizeMacroDurationsRepairsLegacyBigEndian(t *testing.T) {
+	snapshot := configurationSnapshot{Macros: map[int]services.Macro{0: {
+		Steps: []services.MacroStep{
+			{Duration: 5120 * time.Millisecond, Pause: 10240 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
+			{Duration: 5120 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},
+		},
+	}}}
+	normalizeMacroPauses(&snapshot)
+	steps := snapshot.Macros[0].Steps
+	if steps[0].Duration != 20*time.Millisecond || steps[0].Pause != 40*time.Millisecond {
+		t.Fatalf("legacy step 0 = %s / %s, want 20ms / 40ms", steps[0].Duration, steps[0].Pause)
+	}
+	if steps[1].Duration != 20*time.Millisecond || steps[1].Pause != 20*time.Millisecond {
+		t.Fatalf("legacy step 1 = %s / %s, want 20ms / 20ms", steps[1].Duration, steps[1].Pause)
+	}
+}
+
+func TestValidMacroEnforcesGoLinkerLimits(t *testing.T) {
+	valid := services.Macro{
+		Steps: []services.MacroStep{
+			{Duration: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
+			{Duration: 25 * time.Millisecond},
+		},
+	}
+	if !validMacro(valid) {
+		t.Fatal("valid macro was rejected")
+	}
+
+	tests := []struct {
+		name   string
+		change func(*services.Macro)
+	}{
+		{"too short", func(m *services.Macro) { m.Steps[0].Duration = 19 * time.Millisecond }},
+		{"not a five millisecond step", func(m *services.Macro) { m.Steps[0].Duration = 22 * time.Millisecond }},
+		{"pause not a five millisecond step", func(m *services.Macro) { m.Steps[0].Pause = 22 * time.Millisecond }},
+		{"negative pause", func(m *services.Macro) { m.Steps[0].Pause = -5 * time.Millisecond }},
+		{"no steps", func(m *services.Macro) { m.Steps = nil }},
+		{"too many steps", func(m *services.Macro) {
+			m.Steps = make([]services.MacroStep, 17)
+			for i := range m.Steps {
+				m.Steps[i].Duration = 20 * time.Millisecond
+			}
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			macro := cloneMacro(valid)
+			test.change(&macro)
+			if validMacro(macro) {
+				t.Fatal("invalid macro was accepted")
+			}
+		})
+	}
+}
+
+func TestValidAnalogCurveRejectsRestJumpAndUnorderedPoints(t *testing.T) {
+	valid := []services.AnalogCurve{
+		{85, 85, 170, 170},
+		{0, 0, 170, 170},
+		{35, 35, 136, 204},
+		{142, 142, 220, 157},
+		{67, 67, 72, 106},
+	}
+	for _, curve := range valid {
+		if !validAnalogCurve(curve) {
+			t.Fatalf("valid curve %v was rejected", curve)
+		}
+	}
+
+	invalid := []services.AnalogCurve{
+		{0, 85, 170, 255},  // output jumps at rest; the old presets wrote this
+		{0, 128, 210, 255}, // same
+		{170, 85, 85, 170}, // first point is right of the second
+		{85, 170, 170, 85}, // first point is above the second
+	}
+	for _, curve := range invalid {
+		if validAnalogCurve(curve) {
+			t.Fatalf("invalid curve %v was accepted", curve)
+		}
+	}
+}

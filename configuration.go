@@ -28,78 +28,111 @@ func (m *appModel) openControllerConfigurationScreen(screen appScreen) {
 		return
 	}
 	m.stopScanning()
-	m.closeAccount()
+	m.stopControllerPreview()
 	m.screen.Set(screen)
+	if screen == screenConfigureJoysticks || screen == screenConfigureTriggers {
+		m.cx.Post(m.startStickTracking)
+	} else {
+		m.stopStickTracking()
+	}
+	m.updateConfiguration(func(state *configurationState) {
+		state.Message = ""
+		state.Error = ""
+		state.PickingButton = -1
+		state.PickingGlobal = -1
+	})
+	m.ensureControllerConfiguration()
 }
 
 func (m *appModel) controllerConfigurationSidebar() core.Node {
-	return core.View{TestID: "controller-config-sidebar", Class: "flex flex-col gap-1 px-2 pt-3", Children: []core.Node{
-		m.sidebarItem(
-			"sidebar-gopad",
-			func() *core.SVG { return lucide.Gamepad2() },
-			func() string { return locales.AppName(m.cx) },
-			"sidebar-gopad-label",
-			func() bool { return false },
-			m.openGamepad,
-		),
-		core.View{Class: "mx-1.5 my-2 h-px bg-[#dce6ef] dark:bg-[#2a475e]"},
-		m.controllerConfigurationButton(
-			"config-joysticks-trigger",
-			"sidebar-config-joysticks-label",
-			func() *core.SVG { return lucide.Joystick() },
-			func() string { return locales.CapabilitiesJoysticks(m.cx) },
-			screenConfigureJoysticks,
-		),
-		m.controllerConfigurationButton(
-			"config-triggers-trigger",
-			"sidebar-config-triggers-label",
-			func() *core.SVG { return triggerIcon() },
-			func() string { return locales.CapabilitiesTriggers(m.cx) },
-			screenConfigureTriggers,
-		),
-		m.controllerConfigurationButton(
-			"config-buttons-trigger",
-			"sidebar-config-buttons-label",
-			func() *core.SVG { return lucide.GamepadDirectional() },
-			func() string { return locales.CapabilitiesButtons(m.cx) },
-			screenConfigureButtons,
-		),
-		m.controllerConfigurationButton(
-			"config-vibration-trigger",
-			"sidebar-config-vibration-label",
-			func() *core.SVG { return lucide.Vibrate() },
-			func() string { return locales.ControllerConfigurationVibration(m.cx) },
-			screenConfigureVibration,
-		),
-		m.controllerConfigurationButton(
-			"config-turbo-trigger",
-			"sidebar-config-turbo-label",
-			func() *core.SVG { return lucide.Zap() },
-			func() string { return locales.ControllerConfigurationTurbo(m.cx) },
-			screenConfigureTurbo,
-		),
-		m.controllerConfigurationButton(
-			"config-lights-trigger",
-			"sidebar-config-lights-label",
-			func() *core.SVG { return lucide.Lightbulb() },
-			func() string { return locales.CapabilitiesLights(m.cx) },
-			screenConfigureLights,
-		),
-		m.controllerConfigurationButton(
-			"config-macros-trigger",
-			"sidebar-config-macros-label",
-			func() *core.SVG { return lucide.Layers() },
-			func() string { return locales.CapabilitiesMacros(m.cx) },
-			screenConfigureMacros,
-		),
-	}}
+	const (
+		testID = "controller-config-sidebar"
+		class  = configurationSidebarClass
+
+		joysticksTriggerID = "config-joysticks-trigger"
+		joysticksLabelID   = "sidebar-config-joysticks-label"
+
+		triggersTriggerID = "config-triggers-trigger"
+		triggersLabelID   = "sidebar-config-triggers-label"
+
+		buttonsTriggerID = "config-buttons-trigger"
+		buttonsLabelID   = "sidebar-config-buttons-label"
+
+		vibrationTriggerID = "config-vibration-trigger"
+		vibrationLabelID   = "sidebar-config-vibration-label"
+
+		turboTriggerID = "config-turbo-trigger"
+		turboLabelID   = "sidebar-config-turbo-label"
+
+		lightsTriggerID = "config-lights-trigger"
+		lightsLabelID   = "sidebar-config-lights-label"
+
+		macrosTriggerID = "config-macros-trigger"
+		macrosLabelID   = "sidebar-config-macros-label"
+	)
+
+	return core.View{
+		TestID: testID,
+		Class:  class,
+		Children: []core.Node{
+			m.controllerConfigurationButton(
+				joysticksTriggerID,
+				joysticksLabelID,
+				lucide.Joystick,
+				locales.CapabilitiesJoysticks,
+				screenConfigureJoysticks,
+			),
+			m.controllerConfigurationButton(
+				triggersTriggerID,
+				triggersLabelID,
+				triggerIcon,
+				locales.CapabilitiesTriggers,
+				screenConfigureTriggers,
+			),
+			m.controllerConfigurationButton(
+				buttonsTriggerID,
+				buttonsLabelID,
+				lucide.GamepadDirectional,
+				locales.CapabilitiesButtons,
+				screenConfigureButtons,
+			),
+			m.controllerConfigurationButton(
+				vibrationTriggerID,
+				vibrationLabelID,
+				lucide.Vibrate,
+				locales.ControllerConfigurationVibration,
+				screenConfigureVibration,
+			),
+			m.controllerConfigurationButton(
+				turboTriggerID,
+				turboLabelID,
+				lucide.Zap,
+				locales.ControllerConfigurationTurbo,
+				screenConfigureTurbo,
+			),
+			m.controllerConfigurationButton(
+				lightsTriggerID,
+				lightsLabelID,
+				lucide.Lightbulb,
+				locales.CapabilitiesLights,
+				screenConfigureLights,
+			),
+			m.controllerConfigurationButton(
+				macrosTriggerID,
+				macrosLabelID,
+				lucide.Layers,
+				locales.CapabilitiesMacros,
+				screenConfigureMacros,
+			),
+		},
+	}
 }
 
-func (m *appModel) controllerConfigurationButton(testID, labelTestID string, icon func() *core.SVG, label func() string, screen appScreen) core.Node {
-	return m.sidebarItem(
+func (m *appModel) controllerConfigurationButton(testID, labelTestID string, icon func() *core.SVG, label func(*core.Scope) string, screen appScreen) core.Node {
+	return m.sidebarItemExpanded(
 		testID,
 		icon,
-		label,
+		func() string { return label(m.cx) },
 		labelTestID,
 		func() bool { return m.screen.Get() == screen },
 		func() { m.openControllerConfigurationScreen(screen) },
@@ -107,18 +140,63 @@ func (m *appModel) controllerConfigurationButton(testID, labelTestID string, ico
 }
 
 func (m *appModel) controllerConfigurationScreen() core.Node {
-	return core.Scroll{TestID: "controller-config-screen", Class: "min-h-0 flex-1", Children: []core.Node{
-		core.View{Class: "mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-6", Children: []core.Node{
-			m.pageHeader(pageHeader{
-				backTestID:  "controller-config-back",
-				back:        m.openGamepad,
-				titleTestID: "controller-config-title",
-				title:       m.controllerConfigurationTitle,
-				subtitle:    func() string { return locales.ControllerConfigurationSubtitle(m.cx) },
-			}),
-			m.settingsPlaceholder(),
-		}},
-	}}
+	return core.Dynamic(func(*core.Scope) core.Node {
+		state := m.configuration()
+		section := m.configurationSectionForScreen()
+
+		var editor core.Node
+		switch {
+		case state.Loading:
+			editor = m.configurationLoadingCard(locales.ConfigLoading(m.cx))
+		case !state.Loaded:
+			if state.Error != "" {
+				editor = core.View{Class: "flex flex-col gap-3", Children: []core.Node{
+					m.configurationLoadingCard(locales.ConfigUnavailable(m.cx) + " " + state.Error),
+					core.View{Class: "flex justify-end", Children: []core.Node{
+						m.configActionButton("config-retry", locales.ConfigRetry(m.cx), false, false, m.ensureControllerConfiguration),
+					}},
+				}}
+			} else {
+				editor = m.configurationLoadingCard(locales.ConfigLoading(m.cx))
+			}
+		default:
+			switch section {
+			case configButtons:
+				editor = m.buttonsEditor(state)
+			case configTriggers:
+				editor = m.triggersEditor(state)
+			case configMotors:
+				editor = m.vibrationEditor(state)
+			case configTurbo:
+				editor = m.turboEditor(state)
+			case configLights:
+				editor = m.lightsEditor(state)
+			case configMacros:
+				editor = m.macrosEditor(state)
+			default:
+				editor = m.sticksEditor(state)
+			}
+		}
+
+		children := []core.Node{
+			core.Scroll{Class: scrollFillClass, Children: []core.Node{
+				core.View{Class: pageContentFullClass, Children: []core.Node{
+					m.pageHeader(pageHeader{
+						backTestID:  "controller-config-back",
+						back:        m.openGamepad,
+						titleTestID: "controller-config-title",
+						title:       m.controllerConfigurationTitle,
+						subtitle:    func() string { return locales.ControllerConfigurationSubtitle(m.cx) },
+					}),
+					editor,
+				}},
+			}},
+		}
+		if state.Loaded {
+			children = append(children, m.configurationFooter(state, section))
+		}
+		return core.View{TestID: "controller-config-screen", Class: "flex min-h-0 flex-1 flex-col", Children: children}
+	})
 }
 
 func (m *appModel) controllerConfigurationTitle() string {

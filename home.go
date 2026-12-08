@@ -15,6 +15,12 @@ func (m *appModel) home() core.Node {
 		Style:  core.Style{PaddingEnv: core.EnvAll(core.EnvSafeArea)},
 		Children: []core.Node{
 			m.sidebar(),
+			core.Show{
+				When: m.configuringController,
+				Then: func(*core.Scope) core.Node {
+					return m.controllerConfigurationSidebar()
+				},
+			},
 			core.View{Class: "flex min-h-0 min-w-0 flex-1 flex-col", Children: []core.Node{
 				m.mainContent(),
 			}},
@@ -32,18 +38,10 @@ func (m *appModel) sidebar() core.Node {
 			return sidebarNarrowClass
 		},
 		Children: []core.Node{
-			core.Show{
-				When: m.configuringController,
-				Then: func(*core.Scope) core.Node {
-					return m.controllerConfigurationSidebar()
-				},
-				Else: func(*core.Scope) core.Node {
-					return m.mainSidebar()
-				},
-			},
+			m.mainSidebar(),
 			core.View{Class: "mt-auto flex flex-col gap-1 px-2 pb-3", Children: []core.Node{
 				core.Show{
-					When: func() bool { return !m.sidebarNarrow() },
+					When: func() bool { return !m.sidebarNarrow() && !m.configuringController() },
 					Then: func(*core.Scope) core.Node {
 						return core.View{Class: "flex flex-col gap-1", Children: []core.Node{
 							core.View{Class: "mb-1 " + fullDividerClass},
@@ -65,17 +63,17 @@ func (m *appModel) mainSidebar() core.Node {
 	}}
 }
 
-func (m *appModel) sidebarTrigger(icon core.Node, label func() string, labelTestID string) core.Node {
+func (m *appModel) sidebarTrigger(icon core.Node, label func() string, labelTestID string, expanded func() bool) core.Node {
 	return core.View{
 		ClassFunc: func() string {
-			if m.sidebarExpanded() {
+			if expanded() {
 				return "flex w-full items-center gap-3"
 			}
 			return "flex w-full items-center justify-center"
 		},
 		Children: []core.Node{
 			icon,
-			core.Show{When: m.sidebarExpanded, Then: func(*core.Scope) core.Node {
+			core.Show{When: expanded, Then: func(*core.Scope) core.Node {
 				return core.Text{
 					TestID:      labelTestID,
 					Class:       "truncate text-sm",
@@ -90,7 +88,15 @@ func (m *appModel) sidebarItem(testID string, icon func() *core.SVG, label func(
 	return m.sidebarItemHighlight(testID, icon, label, labelTestID, active, active, press)
 }
 
+func (m *appModel) sidebarItemExpanded(testID string, icon func() *core.SVG, label func() string, labelTestID string, active func() bool, press func()) core.Node {
+	return m.sidebarItemHighlightExpanded(testID, icon, label, labelTestID, active, active, func() bool { return true }, press)
+}
+
 func (m *appModel) sidebarItemHighlight(testID string, icon func() *core.SVG, label func() string, labelTestID string, active, highlight func() bool, press func()) core.Node {
+	return m.sidebarItemHighlightExpanded(testID, icon, label, labelTestID, active, highlight, m.sidebarExpanded, press)
+}
+
+func (m *appModel) sidebarItemHighlightExpanded(testID string, icon func() *core.SVG, label func() string, labelTestID string, active, highlight, expanded func() bool, press func()) core.Node {
 	return m.sidebarButton(testID, core.Icon{
 		Class:   "size-5 shrink-0",
 		SVGFunc: icon,
@@ -100,10 +106,10 @@ func (m *appModel) sidebarItemHighlight(testID string, icon func() *core.SVG, la
 			}
 			return core.Style{}
 		},
-	}, label, labelTestID, active, press)
+	}, label, labelTestID, active, expanded, press)
 }
 
-func (m *appModel) sidebarButton(testID string, icon core.Node, label func() string, labelTestID string, active func() bool, press func()) core.Node {
+func (m *appModel) sidebarButton(testID string, icon core.Node, label func() string, labelTestID string, active func() bool, expanded func() bool, press func()) core.Node {
 	return base.Button{
 		TestID: testID,
 		Class:  sidebarItemClass,
@@ -115,7 +121,7 @@ func (m *appModel) sidebarButton(testID string, icon core.Node, label func() str
 		},
 		LabelFunc: label,
 		OnPress:   func(core.PressEvent) { press() },
-		Children:  []core.Node{m.sidebarTrigger(icon, label, labelTestID)},
+		Children:  []core.Node{m.sidebarTrigger(icon, label, labelTestID, expanded)},
 	}
 }
 

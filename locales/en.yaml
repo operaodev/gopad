@@ -54,9 +54,16 @@ configRaw: Raw
 configAdvanced: Advanced
 configStickLive: Live stick position
 configStickWaiting: Move the stick to see its live position.
+configTriggerWaiting: Press the trigger to see its live position.
 configCenter: Center
 configRange: Range
 configCurve: Curve
+configCurveDefault: Default
+configCurveQuick: Quick
+configCurveSlow: Slow
+configCurveSmooth: Smooth
+configCurveFine: Fine
+configCurveCustom: Custom
 configInvertX: Invert X
 configInvertY: Invert Y
 configSwapSticks: Swap sticks

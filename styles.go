@@ -58,25 +58,26 @@ const (
 	pageContentFullClass = "mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 md:px-6"
 
 	// Surfaces and rows.
-	cardClass            = "rounded border " + borderClass + " " + surfaceClass
-	cardHeaderClass      = "border-b " + borderClass + " px-4 py-3"
-	panelClass           = "rounded-xl border " + borderClass + " " + surfaceClass
-	fieldRowClass        = "rounded-lg border " + dividerBorderClass
-	textInputClass       = "w-full rounded border border-line bg-inset-soft px-3 py-2 text-sm " + textPrimaryClass + " placeholder:text-faint focus:border-selection-border focus:outline-none"
-	readonlyInputClass   = "w-full rounded border border-line bg-inset px-3 py-2 text-sm " + textMutedClass
-	inputLabelClass      = "text-xs font-medium " + textMutedClass
-	fullDividerClass     = "h-px w-full " + dividerColorClass
-	footerClass          = "shrink-0 border-t " + borderClass + " " + footerSurfaceClass + " px-4 py-3"
-	badgeClass           = "rounded bg-badge px-2 py-0.5 text-xs font-semibold " + textPrimaryClass
-	appShellClass        = "flex h-full w-full bg-background " + textPrimaryClass
-	sidebarSurface       = "border-r " + borderClass + " " + surfaceClass
-	sidebarItemClass     = "flex h-10 w-full items-center rounded px-1.5 " + textMutedClass + " " + rowHoverClass + " " + hoverTextPrimary
-	sidebarExpandedClass = "flex h-full w-56 shrink-0 flex-col " + sidebarSurface
-	sidebarNarrowClass   = "flex h-full w-14 shrink-0 flex-col " + sidebarSurface
-	pageBackButtonClass  = "flex size-9 shrink-0 items-center justify-center rounded border " + borderClass + " " + textMutedClass + " " + rowHoverClass + " " + hoverTextPrimary
-	scrollFillClass      = "min-h-0 flex-1"
-	listRowClass         = "flex w-full items-center gap-3 border-b " + borderClass + " px-4 py-3 text-left " + rowHoverClass
-	optionRowClass       = "flex w-full items-center justify-between border-b " + borderClass + " px-4 py-3 text-left " + rowHoverClass
+	cardClass                 = "rounded border " + borderClass + " " + surfaceClass
+	cardHeaderClass           = "border-b " + borderClass + " px-4 py-3"
+	panelClass                = "rounded-xl border " + borderClass + " " + surfaceClass
+	fieldRowClass             = "rounded-lg border " + dividerBorderClass
+	textInputClass            = "w-full rounded border border-line bg-inset-soft px-3 py-2 text-sm " + textPrimaryClass + " placeholder:text-faint focus:border-selection-border focus:outline-none"
+	readonlyInputClass        = "w-full rounded border border-line bg-inset px-3 py-2 text-sm " + textMutedClass
+	inputLabelClass           = "text-xs font-medium " + textMutedClass
+	fullDividerClass          = "h-px w-full " + dividerColorClass
+	footerClass               = "shrink-0 border-t " + borderClass + " " + footerSurfaceClass + " px-4 py-3"
+	badgeClass                = "rounded bg-badge px-2 py-0.5 text-xs font-semibold " + textPrimaryClass
+	appShellClass             = "flex h-full w-full bg-background " + textPrimaryClass
+	sidebarSurface            = "border-r " + borderClass + " " + surfaceClass
+	sidebarItemClass          = "flex h-10 w-full items-center rounded px-1.5 " + textMutedClass + " " + rowHoverClass + " " + hoverTextPrimary
+	sidebarExpandedClass      = "flex h-full w-56 shrink-0 flex-col " + sidebarSurface
+	sidebarNarrowClass        = "flex h-full w-14 shrink-0 flex-col " + sidebarSurface
+	configurationSidebarClass = "flex h-full w-56 shrink-0 flex-col gap-1 border-r " + borderClass + " " + insetSurfaceClass + " px-2 pt-3"
+	pageBackButtonClass       = "flex size-9 shrink-0 items-center justify-center rounded border " + borderClass + " " + textMutedClass + " " + rowHoverClass + " " + hoverTextPrimary
+	scrollFillClass           = "min-h-0 flex-1"
+	listRowClass              = "flex w-full items-center gap-3 border-b " + borderClass + " px-4 py-3 text-left " + rowHoverClass
+	optionRowClass            = "flex w-full items-center justify-between border-b " + borderClass + " px-4 py-3 text-left " + rowHoverClass
 
 	// Buttons and controls.
 	primaryButtonClass       = "rounded " + accentFillClass + " px-3 py-2 text-sm font-semibold " + textOnAccentClass + " " + accentHoverClass + " active:bg-accent-active"

@@ -21,7 +21,8 @@ func (m *appModel) gamepadButton() core.Node {
 		func() string { return locales.GamepadSection(m.cx) },
 		"sidebar-gamepad-label",
 		func() bool {
-			return m.screen.Get() == screenGamepad ||
+			return m.configuringController() ||
+				m.screen.Get() == screenGamepad ||
 				m.screen.Get() == screenGamepadInformation ||
 				m.screen.Get() == screenGamepadInfo
 		},

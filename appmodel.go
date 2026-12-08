@@ -597,7 +597,7 @@ func (m *appModel) sidebarNarrow() bool {
 // sidebarExpanded reports whether the sidebar shows icons and labels: the
 // user's choice, only while the window is wide enough.
 func (m *appModel) sidebarExpanded() bool {
-	return m.sidebarOpen.Get() && !m.sidebarNarrow()
+	return !m.configuringController() && m.sidebarOpen.Get() && !m.sidebarNarrow()
 }
 
 // setLanguage changes the app language and remembers the choice.

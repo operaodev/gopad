@@ -23,6 +23,9 @@ type (
 	StickSettings       = golinker.StickSettings
 	TriggerSideSettings = golinker.TriggerSideSettings
 	TriggerSettings     = golinker.TriggerSettings
+	AnalogCurve         = golinker.AnalogCurve
+	AnalogCurvePoint    = golinker.AnalogCurvePoint
+	AnalogCurvePreset   = golinker.AnalogCurvePreset
 	TurboMode           = golinker.TurboMode
 	TurboKey            = golinker.TurboKey
 	TurboSettings       = golinker.TurboSettings
@@ -65,6 +68,13 @@ const (
 	TurboNone      = golinker.TurboNone
 	TurboManual    = golinker.TurboManual
 	TurboAutomatic = golinker.TurboAutomatic
+
+	AnalogCurvePresetDefault = golinker.AnalogCurvePresetDefault
+	AnalogCurvePresetQuick   = golinker.AnalogCurvePresetQuick
+	AnalogCurvePresetSlow    = golinker.AnalogCurvePresetSlow
+	AnalogCurvePresetSmooth  = golinker.AnalogCurvePresetSmooth
+	AnalogCurvePresetFine    = golinker.AnalogCurvePresetFine
+	AnalogCurvePresetCustom  = golinker.AnalogCurvePresetCustom
 )
 
 // ControllerCapabilities describes what a connected controller exposes.

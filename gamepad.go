@@ -9,6 +9,8 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
 	"github.com/operaodev/gopad/services"
+	"github.com/operaodev/gopad/ui/components"
+	"github.com/operaodev/gopad/ui/screens"
 )
 
 // gamepadButton is the sidebar entry for the gamepad section. Its icon is a
@@ -39,29 +41,16 @@ func (m *appModel) gamepadIcon() *core.SVG {
 // whole content area with the shared empty state; with one it shows the
 // connected card and the controller's features.
 func (m *appModel) gamepadScreen() core.Node {
-	return core.Show{
-		When: func() bool { return hasDevice(m.connected.Get()) },
-		Then: func(*core.Scope) core.Node {
-			return core.Scroll{TestID: "gamepad-screen", Class: scrollFillClass, Children: []core.Node{
-				core.View{Class: pageContentWideClass, Children: []core.Node{
-					m.pageHeader(pageHeader{
-						titleTestID: "gamepad-title",
-						title:       func() string { return locales.GamepadSection(m.cx) },
-						subtitle:    func() string { return locales.GamepadSubtitle(m.cx) },
-					}),
-					m.controllerPreviewCard(),
-					m.gamepadOptionsCard(),
-				}},
-			}}
-		},
-		Else: func(*core.Scope) core.Node {
-			return core.View{
-				TestID:   "gamepad-screen",
-				Class:    "flex min-h-0 flex-1 items-center justify-center px-4 py-8",
-				Children: []core.Node{m.homeEmptyState()},
-			}
-		},
-	}
+	return screens.Gamepad(screens.GamepadProps{
+		ScreenTestID: "gamepad-screen",
+		TitleTestID:  "gamepad-title",
+		Title:        locales.GamepadSection(m.cx),
+		Subtitle:     locales.GamepadSubtitle(m.cx),
+		Connected:    func() bool { return hasDevice(m.connected.Get()) },
+		Preview:      m.controllerPreviewCard(),
+		Options:      m.gamepadOptionsCard(),
+		Empty:        m.homeEmptyState(),
+	})
 }
 
 func (m *appModel) gamepadOptionsCard() core.Node {
@@ -76,36 +65,16 @@ func (m *appModel) gamepadOptionsCard() core.Node {
 }
 
 func (m *appModel) gamepadOptionRow(testID string, icon *core.SVG, title, detail string, danger, last bool, press func()) core.Node {
-	class := listRowClass
-	titleClass := bodyTextClass
-	detailClass := smallMutedClass
-	iconClass := "size-5 shrink-0 " + textMutedClass
-	var trailing core.Node = core.Icon{Class: "size-4 shrink-0 " + textMutedClass, SVG: lucide.ChevronRight()}
-	if danger {
-		titleClass = "text-sm font-medium " + textDangerClass
-		detailClass = "text-xs " + textDangerClass
-		iconClass = "size-5 shrink-0 " + textDangerClass
-		trailing = core.View{Class: "size-4 shrink-0"}
-	}
-	if last {
-		class += " border-b-0"
-	}
-	return base.Button{
-		TestID: testID,
-		Class:  class,
-		Label:  title,
-		OnPress: func(core.PressEvent) {
-			press()
-		},
-		Children: []core.Node{
-			core.Icon{Class: iconClass, SVG: icon},
-			core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-				core.Text{Class: titleClass, ContentFunc: func() string { return title }},
-				core.Text{Class: detailClass, ContentFunc: func() string { return detail }},
-			}},
-			trailing,
-		},
-	}
+	return components.Row(components.RowProps{
+		TestID:      testID,
+		Icon:        func() *core.SVG { return icon },
+		Title:       func() string { return title },
+		Detail:      func() string { return detail },
+		OnPress:     press,
+		Danger:      danger,
+		Last:        last,
+		HideChevron: danger,
+	})
 }
 
 // gamepadInformationScreen edits the brand and model remembered for the

@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/operaodev/gopad/internal/application/usecases"
+	"github.com/operaodev/gopad/internal/domain"
+	localstorage "github.com/operaodev/gopad/internal/infrastructure/storage"
 	"github.com/operaodev/gopad/locales"
 	"github.com/operaodev/gopad/services"
 )
@@ -45,14 +48,27 @@ const (
 	bluetoothOff
 )
 
+// gamepadInfoStatus is the feedback shown on the controller information
+// screen after loading, saving or asking for the manual.
+type gamepadInfoStatus uint8
+
+const (
+	gamepadInfoNone gamepadInfoStatus = iota
+	gamepadInfoMissingFields
+	gamepadInfoSaveFailed
+	gamepadInfoLoadFailed
+)
+
 // appScreen is the page shown beside the sidebar.
 type appScreen uint8
 
 const (
-	screenDashboard appScreen = iota
+	screenConnection appScreen = iota
 	screenGamepad
-	screenConnection
+	screenGamepadInformation
+	screenGamepadInfo
 	screenSettings
+	screenAccount
 	screenLanguage
 	screenTheme
 	screenConfigureJoysticks
@@ -64,25 +80,30 @@ const (
 	screenConfigureMacros
 )
 
-// appModel owns the Bluetooth service and the state shared by the dashboard
-// and the devices panel.
+// appModel owns the Bluetooth service and the state shared by the app's
+// sections.
 type appModel struct {
 	cx        *core.Scope
 	service   deviceConnector
+	input     *services.InputService
+	gamepads  *usecases.GamepadUseCases
 	devices   *core.Collection[string, services.Device]
 	scanning  *core.Signal[bool]
 	bluetooth *core.Signal[bluetoothState]
 	// connecting is the device whose connection is in progress.
 	connecting *core.Signal[services.Device]
 	// canceling says an in-flight connection was asked to stop.
-	canceling   *core.Signal[bool]
-	connected   *core.Signal[services.Device]
-	notice      *core.Signal[notice]
-	accountOpen *core.Signal[bool]
-	screen      *core.Signal[appScreen]
-	language    *core.Signal[string]
-	themeMode   *core.Signal[string]
-	sidebarOpen *core.Signal[bool]
+	canceling       *core.Signal[bool]
+	connected       *core.Signal[services.Device]
+	notice          *core.Signal[notice]
+	accountEmail    *core.Signal[string]
+	accountPassword *core.Signal[string]
+	accountConfirm  *core.Signal[string]
+	accountCreating *core.Signal[bool]
+	screen          *core.Signal[appScreen]
+	language        *core.Signal[string]
+	themeMode       *core.Signal[string]
+	sidebarOpen     *core.Signal[bool]
 
 	protocol            services.ProtocolSession
 	capabilities        *core.Signal[*services.ControllerCapabilities]
@@ -92,6 +113,28 @@ type appModel struct {
 	firmwareLoading     *core.Signal[bool]
 	firmwareError       *core.Signal[string]
 	capabilitiesToken   uint64
+
+	configurationSignal *core.Signal[*configurationState]
+	configurationToken  uint64
+	sliderEpoch         uint64
+	sliderVersions      map[string]uint64
+	sliderTimers        map[string]*time.Timer
+
+	stickInput  *core.Signal[stickInputState]
+	stickStop   func()
+	stickGameID int
+	stickEpoch  uint64
+
+	controllerInput  *core.Signal[controllerPreviewState]
+	controllerStop   func()
+	controllerGameID int
+	controllerEpoch  uint64
+	gyroOpen         *core.Signal[bool]
+
+	gamepadBrand      *core.Signal[string]
+	gamepadModel      *core.Signal[string]
+	gamepadInfoStatus *core.Signal[gamepadInfoStatus]
+	gamepadEditing    *core.Signal[bool]
 
 	// manualDisconnect suppresses the service's disconnected callback while
 	// an explicit Disconnect is handled by the button that asked for it.
@@ -111,20 +154,25 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 	cx.SetAppearance(appearanceFor(savedTheme))
 
 	m := &appModel{
-		cx:          cx,
-		service:     service,
-		devices:     core.NewCollection(cx, deviceKey, []services.Device(nil)),
-		scanning:    core.NewSignal(cx, false),
-		bluetooth:   core.NewSignal(cx, bluetoothUnknown),
-		connecting:  core.NewSignal(cx, services.Device{}),
-		canceling:   core.NewSignal(cx, false),
-		connected:   core.NewSignal(cx, services.Device{}),
-		notice:      core.NewSignal(cx, notice{}),
-		accountOpen: core.NewSignal(cx, false),
-		screen:      core.NewSignal(cx, screenConnection),
-		language:    core.NewSignal(cx, savedLanguage),
-		themeMode:   core.NewSignal(cx, savedTheme),
-		sidebarOpen: core.NewSignal(cx, true),
+		cx:              cx,
+		service:         service,
+		input:           services.NewInputService(),
+		gamepads:        usecases.NewGamepadUseCases(localstorage.NewGamepadRepository(cx.Storage())),
+		devices:         core.NewCollection(cx, deviceKey, []services.Device(nil)),
+		scanning:        core.NewSignal(cx, false),
+		bluetooth:       core.NewSignal(cx, bluetoothUnknown),
+		connecting:      core.NewSignal(cx, services.Device{}),
+		canceling:       core.NewSignal(cx, false),
+		connected:       core.NewSignal(cx, services.Device{}),
+		notice:          core.NewSignal(cx, notice{}),
+		accountEmail:    core.NewSignal(cx, ""),
+		accountPassword: core.NewSignal(cx, ""),
+		accountConfirm:  core.NewSignal(cx, ""),
+		accountCreating: core.NewSignal(cx, false),
+		screen:          core.NewSignal(cx, screenConnection),
+		language:        core.NewSignal(cx, savedLanguage),
+		themeMode:       core.NewSignal(cx, savedTheme),
+		sidebarOpen:     core.NewSignal(cx, true),
 
 		capabilities:        core.NewSignal(cx, &services.ControllerCapabilities{}),
 		capabilitiesLoading: core.NewSignal(cx, false),
@@ -132,6 +180,16 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		firmware:            core.NewSignal[*services.FirmwareStatus](cx, nil),
 		firmwareLoading:     core.NewSignal(cx, false),
 		firmwareError:       core.NewSignal(cx, ""),
+		configurationSignal: core.NewSignal(cx, newConfigurationState()),
+		stickInput:          core.NewSignal(cx, stickInputState{}),
+		stickGameID:         -1,
+		controllerInput:     core.NewSignal(cx, controllerPreviewState{}),
+		controllerGameID:    -1,
+		gyroOpen:            core.NewSignal(cx, false),
+		gamepadBrand:        core.NewSignal(cx, ""),
+		gamepadModel:        core.NewSignal(cx, ""),
+		gamepadInfoStatus:   core.NewSignal(cx, gamepadInfoNone),
+		gamepadEditing:      core.NewSignal(cx, false),
 	}
 
 	service.SetOnDevicesChanged(func(list []services.Device) {
@@ -149,6 +207,9 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			m.scanning.Set(false)
 			m.notice.Set(notice{})
 			m.loadCapabilities()
+			if m.screen.Get() == screenGamepad {
+				m.startControllerPreview()
+			}
 		})
 	})
 	service.SetOnDisconnected(func(device services.Device) {
@@ -188,7 +249,11 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		})
 	})
 	cx.Cleanup(func() {
+		m.stopStickTracking()
+		m.stopControllerPreview()
+		m.stopSliderCommits()
 		m.resetCapabilities()
+		m.input.Close()
 		_ = service.Close()
 	})
 
@@ -237,6 +302,7 @@ func (m *appModel) stopScanning() {
 // reads what it supports without blocking the UI.
 func (m *appModel) loadCapabilities() {
 	m.closeProtocol()
+	m.resetControllerConfiguration()
 	m.capabilitiesToken++
 	token := m.capabilitiesToken
 	m.capabilities.Set(&services.ControllerCapabilities{})
@@ -279,6 +345,9 @@ func (m *appModel) loadCapabilities() {
 			m.protocol = session
 			m.capabilities.Set(caps)
 			m.loadFirmware(session, token)
+			if m.configuringController() || m.inGamepadSection() {
+				m.ensureControllerConfiguration()
+			}
 		})
 	}()
 }
@@ -309,6 +378,9 @@ func (m *appModel) loadFirmware(session services.ProtocolSession, token uint64) 
 // feature state.
 func (m *appModel) resetCapabilities() {
 	m.capabilitiesToken++
+	m.stopStickTracking()
+	m.stopControllerPreview()
+	m.resetControllerConfiguration()
 	m.closeProtocol()
 	m.capabilities.Set(&services.ControllerCapabilities{})
 	m.capabilitiesLoading.Set(false)
@@ -342,16 +414,131 @@ func (m *appModel) resumeScanning() {
 
 // openGamepad shows the gamepad status screen.
 func (m *appModel) openGamepad() {
+	m.stopStickTracking()
+	m.stopControllerPreview()
 	m.stopScanning()
-	m.closeAccount()
 	m.screen.Set(screenGamepad)
+	// Let the screen change commit before the preview checks it.
+	m.cx.Post(func() {
+		m.startControllerPreview()
+		m.prefetchGamepadData()
+	})
+}
+
+// prefetchGamepadData asks for the controller capabilities and configuration
+// as soon as the gamepad section opens, so its subsections do not wait when
+// the user enters them.
+func (m *appModel) prefetchGamepadData() {
+	if !m.inGamepadSection() || !hasDevice(m.connected.Get()) {
+		return
+	}
+	if m.protocol == nil && !m.capabilitiesLoading.Get() {
+		m.loadCapabilities()
+	}
+	m.ensureControllerConfiguration()
+}
+
+// inGamepadSection reports whether the current screen belongs to Gamepad.
+func (m *appModel) inGamepadSection() bool {
+	switch m.screen.Get() {
+	case screenGamepad, screenGamepadInformation, screenGamepadInfo:
+		return true
+	default:
+		return false
+	}
+}
+
+// openGamepadInfo shows the controller characteristics from Information.
+func (m *appModel) openGamepadInfo() {
+	m.stopControllerPreview()
+	m.screen.Set(screenGamepadInfo)
+}
+
+// backFromGamepadInfo returns to Information without discarding an unsaved
+// draft.
+func (m *appModel) backFromGamepadInfo() {
+	m.screen.Set(screenGamepadInformation)
+}
+
+// openGamepadInformation shows the brand, model and manual screen, loading the
+// information saved for the connected controller.
+func (m *appModel) openGamepadInformation() {
+	m.stopControllerPreview()
+	m.loadGamepadInformation()
+	m.screen.Set(screenGamepadInformation)
+}
+
+func (m *appModel) loadGamepadInformation() {
+	m.gamepadBrand.Set("")
+	m.gamepadModel.Set("")
+	m.gamepadInfoStatus.Set(gamepadInfoNone)
+	m.gamepadEditing.Set(false)
+	if address := m.connected.Get().Address; address != "" {
+		gamepad, err := m.gamepads.Get(context.Background(), address)
+		switch {
+		case err == nil:
+			m.gamepadBrand.Set(gamepad.Brand)
+			m.gamepadModel.Set(gamepad.Model)
+		case errors.Is(err, domain.ErrGamepadNotFound):
+			// A new controller has nothing saved yet, so start editing.
+			m.gamepadEditing.Set(true)
+		default:
+			m.gamepadInfoStatus.Set(gamepadInfoLoadFailed)
+			m.gamepadEditing.Set(true)
+		}
+	}
+}
+
+// saveGamepadInformation creates or updates the brand and model remembered
+// for the connected controller.
+func (m *appModel) saveGamepadInformation() {
+	address := m.connected.Get().Address
+	if address == "" {
+		return
+	}
+	gamepad := domain.Gamepad{
+		Address: address,
+		Brand:   strings.TrimSpace(m.gamepadBrand.Get()),
+		Model:   strings.TrimSpace(m.gamepadModel.Get()),
+	}
+	err := m.gamepads.Update(context.Background(), gamepad)
+	if errors.Is(err, domain.ErrGamepadNotFound) {
+		err = m.gamepads.Create(context.Background(), gamepad)
+	}
+	if err != nil {
+		m.gamepadInfoStatus.Set(gamepadInfoSaveFailed)
+		return
+	}
+	m.gamepadBrand.Set(gamepad.Brand)
+	m.gamepadModel.Set(gamepad.Model)
+	m.gamepadInfoStatus.Set(gamepadInfoNone)
+	m.gamepadEditing.Set(false)
+}
+
+// editGamepadInformation enables the brand and model fields.
+func (m *appModel) editGamepadInformation() {
+	m.gamepadInfoStatus.Set(gamepadInfoNone)
+	m.gamepadEditing.Set(true)
+}
+
+// openGamepadManual opens the manuals.plus search for the brand and model.
+func (m *appModel) openGamepadManual() {
+	gamepad := domain.Gamepad{
+		Brand: strings.TrimSpace(m.gamepadBrand.Get()),
+		Model: strings.TrimSpace(m.gamepadModel.Get()),
+	}
+	if gamepad.Brand == "" || gamepad.Model == "" {
+		m.gamepadInfoStatus.Set(gamepadInfoMissingFields)
+		return
+	}
+	m.cx.OpenURL(gamepad.ManualURL(), nil)
 }
 
 // openConnection shows the connection screen and tries discovery when there is
 // no connection. It retries even if Bluetooth was last seen off, since the user
 // may have enabled it outside the app.
 func (m *appModel) openConnection() {
-	m.accountOpen.Set(false)
+	m.stopControllerPreview()
 	m.screen.Set(screenConnection)
 	canScan := !hasDevice(m.connected.Get()) && !hasDevice(m.connecting.Get())
 	if canScan && !m.scanning.Get() {
@@ -359,42 +546,38 @@ func (m *appModel) openConnection() {
 	}
 }
 
-// openSettings closes the account panel and shows app settings.
+// openSettings shows app settings.
 func (m *appModel) openSettings() {
+	m.stopControllerPreview()
 	m.stopScanning()
-	m.closeAccount()
 	m.screen.Set(screenSettings)
-}
-
-// showDashboard returns to the controller dashboard.
-func (m *appModel) showDashboard() {
-	m.stopScanning()
-	m.screen.Set(screenDashboard)
 }
 
 // openLanguageSettings shows the language options.
 func (m *appModel) openLanguageSettings() {
+	m.stopControllerPreview()
 	m.screen.Set(screenLanguage)
 }
 
 // openThemeSettings shows the theme options.
 func (m *appModel) openThemeSettings() {
+	m.stopControllerPreview()
 	m.screen.Set(screenTheme)
 }
 
 // showSettings returns to the settings list.
 func (m *appModel) showSettings() {
+	m.stopControllerPreview()
 	m.screen.Set(screenSettings)
 }
 
-// openAccount shows the account panel.
+// openAccount shows the account screen.
 func (m *appModel) openAccount() {
-	m.accountOpen.Set(true)
-}
-
-// closeAccount hides the account panel.
-func (m *appModel) closeAccount() {
-	m.accountOpen.Set(false)
+	m.stopControllerPreview()
+	m.stopScanning()
+	m.accountCreating.Set(false)
+	m.accountConfirm.Set("")
+	m.screen.Set(screenAccount)
 }
 
 // toggleSidebar expands or collapses the navigation rail.

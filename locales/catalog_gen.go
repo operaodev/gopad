@@ -43,6 +43,12 @@ func For(cx *core.Scope) Messages {
 // its method, for the TSX declarations of the messages
 // (tsx.RegisterMessages).
 var Parameters = map[string][]string{
+	"ConfigOutputFor": {"name"},
+	"ConfigLightZone": {"number"},
+	"ConfigMacroSlot": {"name"},
+	"ConfigMacroStep": {"number"},
+	"ConfigMs":        {"value"},
+	"ConfigSeconds":   {"value"},
 	"ConnectingTo":    {"name"},
 	"ConnectTo":       {"name"},
 	"RejectedDetail":  {"name"},
@@ -55,6 +61,12 @@ var Parameters = map[string][]string{
 // catalog.
 type Translation struct {
 	Texts           map[string]string
+	ConfigOutputFor func(name string) string
+	ConfigLightZone func(number string) string
+	ConfigMacroSlot func(name string) string
+	ConfigMacroStep func(number string) string
+	ConfigMs        func(value string) string
+	ConfigSeconds   func(value string) string
 	ConnectingTo    func(name string) string
 	ConnectTo       func(name string) string
 	RejectedDetail  func(name string) string
@@ -65,13 +77,109 @@ var supplied = map[string]Translation{}
 
 // The indexes of the messages without arguments in the tables.
 const (
-	textAppName = iota
-	textConnectionSection
+	textConnectionSection = iota
 	textGamepadSection
 	textGamepadSubtitle
+	textGamepadOptionsTitle
+	textGamepadConfigure
+	textGamepadConfigureDetail
+	textGamepadViewInfo
+	textGamepadViewInfoDetail
+	textGamepadDisconnect
+	textGamepadDisconnectDetail
+	textGamepadInformation
+	textGamepadInformationDetail
+	textGamepadInformationTitle
+	textGamepadInformationSubtitle
+	textGamepadInformationHeader
+	textGamepadBrand
+	textGamepadBrandPlaceholder
+	textGamepadModel
+	textGamepadModelPlaceholder
+	textGamepadBluetoothAddress
+	textGamepadViewManual
+	textGamepadViewManualDetail
+	textGamepadEdit
+	textGamepadSave
+	textGamepadInformationMissingFields
+	textGamepadInformationSaveFailed
+	textGamepadInformationLoadFailed
+	textGamepadInfoTitle
+	textGamepadInfoSubtitle
+	textGamepadInfoHeader
+	textControllerPreviewTitle
+	textControllerPreviewXbox
+	textControllerPreviewNintendo
+	textControllerPreviewGyro
+	textControllerPreviewWaiting
+	textControllerPreviewIdle
+	textControllerPreviewLeftTrigger
+	textControllerPreviewRightTrigger
+	textControllerPreviewLeftStick
+	textControllerPreviewRightStick
 	textControllerConfigurationSubtitle
 	textControllerConfigurationVibration
 	textControllerConfigurationTurbo
+	textConfigLoading
+	textConfigUnavailable
+	textConfigRetry
+	textConfigSave
+	textConfigReset
+	textConfigSaving
+	textConfigSaved
+	textConfigUnsaved
+	textConfigInvalid
+	textConfigRaw
+	textConfigAdvanced
+	textConfigStickLive
+	textConfigStickWaiting
+	textConfigCenter
+	textConfigRange
+	textConfigCurve
+	textConfigInvertX
+	textConfigInvertY
+	textConfigSwapSticks
+	textConfigSwapTriggers
+	textConfigLeft
+	textConfigRight
+	textConfigShock
+	textConfigIntensity
+	textConfigShutdown
+	textConfigShutdownOff
+	textConfigSelectSource
+	textConfigSelectSourceHint
+	textConfigCurrentOutput
+	textConfigMatchPhysical
+	textConfigKeyGamepad
+	textConfigKeySpecial
+	textConfigOff
+	textConfigManual
+	textConfigAutomatic
+	textConfigTurboHint
+	textConfigSpeed
+	textConfigGlobalKeys
+	textConfigColor
+	textConfigColorWhite
+	textConfigColorRed
+	textConfigColorOrange
+	textConfigColorYellow
+	textConfigColorGreen
+	textConfigColorCyan
+	textConfigColorBlue
+	textConfigColorPurple
+	textConfigColorPink
+	textConfigColorOff
+	textConfigBrightness
+	textConfigBreathing
+	textConfigApplyAll
+	textConfigMacroAddStep
+	textConfigMacroDuplicate
+	textConfigMacroDelete
+	textConfigMacroPause
+	textConfigMacroHold
+	textConfigMacroReleaseHint
+	textConfigMacroDuration
+	textConfigMacroButtons
 	textProtocolLabel
 	textCapabilitiesVid
 	textCapabilitiesPid
@@ -118,7 +226,16 @@ const (
 	textThemeLight
 	textAccountButton
 	textAccountTitle
-	textAccountBody
+	textAccountSubtitle
+	textAccountEmail
+	textAccountEmailPlaceholder
+	textAccountPassword
+	textAccountPasswordPlaceholder
+	textAccountSignIn
+	textAccountCreate
+	textAccountConfirmPassword
+	textAccountConfirmPasswordPlaceholder
+	textAccountBackToSignIn
 	textCompatible
 	textNotCompatible
 	textConnectingBody
@@ -150,13 +267,109 @@ const (
 // keyOfText is the key of the message without arguments at each
 // index, by which Supply reads a Translation's Texts.
 var keyOfText = [numTexts]string{
-	"appName",
 	"connectionSection",
 	"gamepadSection",
 	"gamepadSubtitle",
+	"gamepadOptionsTitle",
+	"gamepadConfigure",
+	"gamepadConfigureDetail",
+	"gamepadViewInfo",
+	"gamepadViewInfoDetail",
+	"gamepadDisconnect",
+	"gamepadDisconnectDetail",
+	"gamepadInformation",
+	"gamepadInformationDetail",
+	"gamepadInformationTitle",
+	"gamepadInformationSubtitle",
+	"gamepadInformationHeader",
+	"gamepadBrand",
+	"gamepadBrandPlaceholder",
+	"gamepadModel",
+	"gamepadModelPlaceholder",
+	"gamepadBluetoothAddress",
+	"gamepadViewManual",
+	"gamepadViewManualDetail",
+	"gamepadEdit",
+	"gamepadSave",
+	"gamepadInformationMissingFields",
+	"gamepadInformationSaveFailed",
+	"gamepadInformationLoadFailed",
+	"gamepadInfoTitle",
+	"gamepadInfoSubtitle",
+	"gamepadInfoHeader",
+	"controllerPreviewTitle",
+	"controllerPreviewXbox",
+	"controllerPreviewNintendo",
+	"controllerPreviewGyro",
+	"controllerPreviewWaiting",
+	"controllerPreviewIdle",
+	"controllerPreviewLeftTrigger",
+	"controllerPreviewRightTrigger",
+	"controllerPreviewLeftStick",
+	"controllerPreviewRightStick",
 	"controllerConfigurationSubtitle",
 	"controllerConfigurationVibration",
 	"controllerConfigurationTurbo",
+	"configLoading",
+	"configUnavailable",
+	"configRetry",
+	"configSave",
+	"configReset",
+	"configSaving",
+	"configSaved",
+	"configUnsaved",
+	"configInvalid",
+	"configRaw",
+	"configAdvanced",
+	"configStickLive",
+	"configStickWaiting",
+	"configCenter",
+	"configRange",
+	"configCurve",
+	"configInvertX",
+	"configInvertY",
+	"configSwapSticks",
+	"configSwapTriggers",
+	"configLeft",
+	"configRight",
+	"configShock",
+	"configIntensity",
+	"configShutdown",
+	"configShutdownOff",
+	"configSelectSource",
+	"configSelectSourceHint",
+	"configCurrentOutput",
+	"configMatchPhysical",
+	"configKeyGamepad",
+	"configKeySpecial",
+	"configOff",
+	"configManual",
+	"configAutomatic",
+	"configTurboHint",
+	"configSpeed",
+	"configGlobalKeys",
+	"configColor",
+	"configColorWhite",
+	"configColorRed",
+	"configColorOrange",
+	"configColorYellow",
+	"configColorGreen",
+	"configColorCyan",
+	"configColorBlue",
+	"configColorPurple",
+	"configColorPink",
+	"configColorOff",
+	"configBrightness",
+	"configBreathing",
+	"configApplyAll",
+	"configMacroAddStep",
+	"configMacroDuplicate",
+	"configMacroDelete",
+	"configMacroPause",
+	"configMacroHold",
+	"configMacroReleaseHint",
+	"configMacroDuration",
+	"configMacroButtons",
 	"protocolLabel",
 	"capabilitiesVid",
 	"capabilitiesPid",
@@ -203,7 +416,16 @@ var keyOfText = [numTexts]string{
 	"themeLight",
 	"accountButton",
 	"accountTitle",
-	"accountBody",
+	"accountSubtitle",
+	"accountEmail",
+	"accountEmailPlaceholder",
+	"accountPassword",
+	"accountPasswordPlaceholder",
+	"accountSignIn",
+	"accountCreate",
+	"accountConfirmPassword",
+	"accountConfirmPasswordPlaceholder",
+	"accountBackToSignIn",
 	"compatible",
 	"notCompatible",
 	"connectingBody",
@@ -233,13 +455,109 @@ var keyOfText = [numTexts]string{
 
 // textsEn are the messages without arguments in en.
 var textsEn = i18n.NewTexts(""+
-	"GoPad"+
 	"Connection"+
 	"Gamepad"+
 	"Check your controller status and connection."+
+	"Available options"+
+	"Configure controller"+
+	"Buttons, sticks, triggers and more."+
+	"View characteristics"+
+	"Protocol, firmware and controller features."+
+	"Disconnect controller"+
+	"Close the current connection."+
+	"Information"+
+	"Brand, model and controller manual."+
+	"Information"+
+	"Set the brand and model to find the controller manual."+
+	"Controller details"+
+	"Brand"+
+	"e.g. Machenike"+
+	"Model"+
+	"e.g. G6"+
+	"Bluetooth address"+
+	"View manual"+
+	"Search for the controller manual on manuals.plus."+
+	"Edit"+
+	"Save"+
+	"Fill in the brand and model to open the manual."+
+	"Could not save the controller information."+
+	"Could not load the controller information."+
+	"Characteristics"+
+	"Controller information and supported features."+
+	"Controller information"+
+	"Controller preview"+
+	"Xbox layout"+
+	"Nintendo layout"+
+	"Gyroscope"+
+	"Waiting for controller input"+
+	"No buttons pressed"+
+	"Left trigger"+
+	"Right trigger"+
+	"Left stick"+
+	"Right stick"+
 	"Adjust your controller to suit your play style."+
 	"Vibration"+
 	"Turbo"+
+	"Reading controller configuration…"+
+	"Could not read the controller configuration."+
+	"Retry"+
+	"Save"+
+	"Reset"+
+	"Saving…"+
+	"Saved"+
+	"Unsaved changes"+
+	"Check the values in this section."+
+	"Raw"+
+	"Advanced"+
+	"Live stick position"+
+	"Move the stick to see its live position."+
+	"Center"+
+	"Range"+
+	"Curve"+
+	"Invert X"+
+	"Invert Y"+
+	"Swap sticks"+
+	"Swap triggers"+
+	"Left"+
+	"Right"+
+	"Shock"+
+	"Intensity"+
+	"Auto-off"+
+	"Never"+
+	"Select a button"+
+	"Choose a physical button on the controller to change its output."+
+	"Current output"+
+	"Match physical"+
+	"Gamepad"+
+	"Special"+
+	"Off"+
+	"Manual"+
+	"Automatic"+
+	"Tap a button to cycle between Off, Manual and Automatic."+
+	"Speed"+
+	"Global keys"+
+	"Color"+
+	"White"+
+	"Red"+
+	"Orange"+
+	"Yellow"+
+	"Green"+
+	"Cyan"+
+	"Blue"+
+	"Purple"+
+	"Pink"+
+	"Off"+
+	"Brightness"+
+	"Breathing"+
+	"Apply to all zones"+
+	"Add step"+
+	"Duplicate"+
+	"Delete"+
+	"Pause"+
+	"Hold"+
+	"Each step releases its buttons after the hold and waits for its pause."+
+	"Duration"+
+	"Buttons"+
 	"Protocol"+
 	"VID"+
 	"PID"+
@@ -286,7 +604,16 @@ var textsEn = i18n.NewTexts(""+
 	"Light"+
 	"Account"+
 	"Account"+
-	"Profile settings are coming soon."+
+	"Sign in, connect your controller and join the game."+
+	"Email"+
+	"gophergamer@golang.com"+
+	"Password"+
+	"gokiller321"+
+	"Sign in"+
+	"Create account"+
+	"Confirm password"+
+	"Repeat your password"+
+	"Back to sign in"+
 	"Compatible"+
 	"Not compatible"+
 	"The connection is in progress."+
@@ -313,13 +640,109 @@ var textsEn = i18n.NewTexts(""+
 	"Turn on Bluetooth and try again."+
 	"Disconnect",
 	[]uint16{
-		5,
 		10,
 		7,
 		44,
+		17,
+		20,
+		35,
+		20,
+		43,
+		21,
+		29,
+		11,
+		35,
+		11,
+		54,
+		18,
+		5,
+		14,
+		5,
+		7,
+		17,
+		11,
+		49,
+		4,
+		4,
+		47,
+		42,
+		42,
+		15,
+		46,
+		22,
+		18,
+		11,
+		15,
+		9,
+		28,
+		18,
+		12,
+		13,
+		10,
+		11,
 		47,
 		9,
 		5,
+		35,
+		44,
+		5,
+		4,
+		5,
+		9,
+		5,
+		15,
+		33,
+		3,
+		8,
+		19,
+		40,
+		6,
+		5,
+		5,
+		8,
+		8,
+		11,
+		13,
+		4,
+		5,
+		5,
+		9,
+		8,
+		5,
+		15,
+		64,
+		14,
+		14,
+		7,
+		7,
+		3,
+		6,
+		9,
+		56,
+		5,
+		11,
+		5,
+		5,
+		3,
+		6,
+		6,
+		5,
+		4,
+		4,
+		6,
+		4,
+		3,
+		10,
+		9,
+		18,
+		8,
+		9,
+		6,
+		5,
+		4,
+		70,
+		8,
+		7,
 		8,
 		3,
 		3,
@@ -366,7 +789,16 @@ var textsEn = i18n.NewTexts(""+
 		5,
 		7,
 		7,
-		33,
+		51,
+		5,
+		22,
+		8,
+		11,
+		7,
+		14,
+		16,
+		20,
+		15,
 		10,
 		14,
 		30,
@@ -396,13 +828,109 @@ var textsEn = i18n.NewTexts(""+
 
 // textsEs are the messages without arguments in es.
 var textsEs = i18n.NewTexts(""+
-	"GoPad"+
 	"Conexión"+
 	"Mando"+
 	"Revisa el estado y la conexión de tu mando."+
+	"Opciones disponibles"+
+	"Configurar mando"+
+	"Botones, joysticks, gatillos y más."+
+	"Ver características"+
+	"Protocolo, firmware y características del mando."+
+	"Desconectar mando"+
+	"Cerrar la conexión actual."+
+	"Información"+
+	"Marca, modelo y manual del mando."+
+	"Información"+
+	"Define la marca y el modelo para buscar el manual del mando."+
+	"Datos del mando"+
+	"Marca"+
+	"p. ej. Machenike"+
+	"Modelo"+
+	"p. ej. G6"+
+	"Dirección Bluetooth"+
+	"Ver manual"+
+	"Busca el manual del mando en manuals.plus."+
+	"Editar"+
+	"Guardar"+
+	"Completa la marca y el modelo para abrir el manual."+
+	"No se pudo guardar la información del mando."+
+	"No se pudo cargar la información del mando."+
+	"Características"+
+	"Información del mando y funciones compatibles."+
+	"Información del mando"+
+	"Vista del mando"+
+	"Diseño Xbox"+
+	"Diseño Nintendo"+
+	"Giroscopio"+
+	"Esperando entrada del mando"+
+	"Sin botones pulsados"+
+	"Gatillo izquierdo"+
+	"Gatillo derecho"+
+	"Joystick izquierdo"+
+	"Joystick derecho"+
 	"Ajusta el mando a tu forma de jugar."+
 	"Vibración"+
 	"Turbo"+
+	"Leyendo la configuración del mando…"+
+	"No se pudo leer la configuración del mando."+
+	"Reintentar"+
+	"Guardar"+
+	"Restablecer"+
+	"Guardando…"+
+	"Guardado"+
+	"Cambios sin guardar"+
+	"Revisa los valores de esta sección."+
+	"Valor raw"+
+	"Avanzado"+
+	"Posición del joystick en vivo"+
+	"Mueve el joystick para ver su posición en vivo."+
+	"Centro"+
+	"Rango"+
+	"Curva"+
+	"Invertir X"+
+	"Invertir Y"+
+	"Intercambiar joysticks"+
+	"Intercambiar gatillos"+
+	"Izquierdo"+
+	"Derecho"+
+	"Shock"+
+	"Intensidad"+
+	"Apagado automático"+
+	"Nunca"+
+	"Selecciona un botón"+
+	"Elige un botón físico del mando para cambiar su salida."+
+	"Salida actual"+
+	"Igual al físico"+
+	"Mando"+
+	"Especiales"+
+	"Desactivado"+
+	"Manual"+
+	"Automático"+
+	"Pulsa un botón para alternar entre Desactivado, Manual y Automático."+
+	"Velocidad"+
+	"Botones globales"+
+	"Color"+
+	"Blanco"+
+	"Rojo"+
+	"Naranja"+
+	"Amarillo"+
+	"Verde"+
+	"Cian"+
+	"Azul"+
+	"Morado"+
+	"Rosa"+
+	"Apagado"+
+	"Brillo"+
+	"Respiración"+
+	"Aplicar a todas las zonas"+
+	"Añadir paso"+
+	"Duplicar"+
+	"Eliminar"+
+	"Pausa"+
+	"Mantener"+
+	"Cada paso suelta sus botones al terminar la pulsación y espera su pausa."+
+	"Duración"+
+	"Botones"+
 	"Protocolo"+
 	"VID"+
 	"PID"+
@@ -449,7 +977,16 @@ var textsEs = i18n.NewTexts(""+
 	"Claro"+
 	"Cuenta"+
 	"Cuenta"+
-	"La configuración del perfil llegará próximamente."+
+	"Inicia sesión, conecta tu mando y entra en la partida."+
+	"Correo electrónico"+
+	"gophergamer@golang.com"+
+	"Contraseña"+
+	"gokiller321"+
+	"Iniciar sesión"+
+	"Crear cuenta"+
+	"Confirmar contraseña"+
+	"Repite tu contraseña"+
+	"Volver a iniciar sesión"+
 	"Compatible"+
 	"No compatible"+
 	"La conexión está en curso."+
@@ -476,13 +1013,109 @@ var textsEs = i18n.NewTexts(""+
 	"Activa el Bluetooth e inténtalo de nuevo."+
 	"Desconectar",
 	[]uint16{
-		5,
 		9,
 		5,
 		44,
+		20,
+		16,
+		36,
+		20,
+		49,
+		17,
+		27,
+		12,
+		33,
+		12,
+		60,
+		15,
+		5,
+		16,
+		6,
+		9,
+		20,
+		10,
+		42,
+		6,
+		7,
+		51,
+		45,
+		44,
+		16,
+		47,
+		22,
+		15,
+		12,
+		16,
+		10,
+		27,
+		20,
+		17,
+		15,
+		18,
+		16,
 		36,
 		10,
 		5,
+		38,
+		44,
+		10,
+		7,
+		11,
+		12,
+		8,
+		19,
+		36,
+		9,
+		8,
+		30,
+		48,
+		6,
+		5,
+		5,
+		10,
+		10,
+		22,
+		21,
+		9,
+		7,
+		5,
+		10,
+		19,
+		5,
+		20,
+		57,
+		13,
+		16,
+		5,
+		10,
+		11,
+		6,
+		11,
+		70,
+		9,
+		16,
+		5,
+		6,
+		4,
+		7,
+		8,
+		5,
+		4,
+		4,
+		6,
+		4,
+		7,
+		6,
+		12,
+		25,
+		12,
+		8,
+		8,
+		5,
+		8,
+		73,
+		9,
+		7,
 		9,
 		3,
 		3,
@@ -529,7 +1162,16 @@ var textsEs = i18n.NewTexts(""+
 		5,
 		6,
 		6,
-		52,
+		55,
+		19,
+		22,
+		11,
+		11,
+		15,
+		12,
+		21,
+		21,
+		24,
 		10,
 		13,
 		28,
@@ -611,6 +1253,24 @@ func Supply(lang string, t Translation) {
 		}
 	}
 	s := supplied[lang]
+	if t.ConfigOutputFor != nil {
+		s.ConfigOutputFor = t.ConfigOutputFor
+	}
+	if t.ConfigLightZone != nil {
+		s.ConfigLightZone = t.ConfigLightZone
+	}
+	if t.ConfigMacroSlot != nil {
+		s.ConfigMacroSlot = t.ConfigMacroSlot
+	}
+	if t.ConfigMacroStep != nil {
+		s.ConfigMacroStep = t.ConfigMacroStep
+	}
+	if t.ConfigMs != nil {
+		s.ConfigMs = t.ConfigMs
+	}
+	if t.ConfigSeconds != nil {
+		s.ConfigSeconds = t.ConfigSeconds
+	}
 	if t.ConnectingTo != nil {
 		s.ConnectingTo = t.ConnectingTo
 	}
@@ -636,13 +1296,6 @@ func (msgs Messages) arg(s string) string {
 	return s
 }
 
-// AppName says "GoPad"
-// in the language the app shows under cx.
-func AppName(cx *core.Scope) string { return For(cx).AppName() }
-
-// AppName is the package's AppName in the language of msgs.
-func (msgs Messages) AppName() string { return msgs.text(textAppName) }
-
 // ConnectionSection says "Connection"
 // in the language the app shows under cx.
 func ConnectionSection(cx *core.Scope) string { return For(cx).ConnectionSection() }
@@ -663,6 +1316,299 @@ func GamepadSubtitle(cx *core.Scope) string { return For(cx).GamepadSubtitle() }
 
 // GamepadSubtitle is the package's GamepadSubtitle in the language of msgs.
 func (msgs Messages) GamepadSubtitle() string { return msgs.text(textGamepadSubtitle) }
+
+// GamepadOptionsTitle says "Available options"
+// in the language the app shows under cx.
+func GamepadOptionsTitle(cx *core.Scope) string { return For(cx).GamepadOptionsTitle() }
+
+// GamepadOptionsTitle is the package's GamepadOptionsTitle in the language of msgs.
+func (msgs Messages) GamepadOptionsTitle() string { return msgs.text(textGamepadOptionsTitle) }
+
+// GamepadConfigure says "Configure controller"
+// in the language the app shows under cx.
+func GamepadConfigure(cx *core.Scope) string { return For(cx).GamepadConfigure() }
+
+// GamepadConfigure is the package's GamepadConfigure in the language of msgs.
+func (msgs Messages) GamepadConfigure() string { return msgs.text(textGamepadConfigure) }
+
+// GamepadConfigureDetail says "Buttons, sticks, triggers and more."
+// in the language the app shows under cx.
+func GamepadConfigureDetail(cx *core.Scope) string { return For(cx).GamepadConfigureDetail() }
+
+// GamepadConfigureDetail is the package's GamepadConfigureDetail in the language of msgs.
+func (msgs Messages) GamepadConfigureDetail() string { return msgs.text(textGamepadConfigureDetail) }
+
+// GamepadViewInfo says "View characteristics"
+// in the language the app shows under cx.
+func GamepadViewInfo(cx *core.Scope) string { return For(cx).GamepadViewInfo() }
+
+// GamepadViewInfo is the package's GamepadViewInfo in the language of msgs.
+func (msgs Messages) GamepadViewInfo() string { return msgs.text(textGamepadViewInfo) }
+
+// GamepadViewInfoDetail says "Protocol, firmware and controller features."
+// in the language the app shows under cx.
+func GamepadViewInfoDetail(cx *core.Scope) string { return For(cx).GamepadViewInfoDetail() }
+
+// GamepadViewInfoDetail is the package's GamepadViewInfoDetail in the language of msgs.
+func (msgs Messages) GamepadViewInfoDetail() string { return msgs.text(textGamepadViewInfoDetail) }
+
+// GamepadDisconnect says "Disconnect controller"
+// in the language the app shows under cx.
+func GamepadDisconnect(cx *core.Scope) string { return For(cx).GamepadDisconnect() }
+
+// GamepadDisconnect is the package's GamepadDisconnect in the language of msgs.
+func (msgs Messages) GamepadDisconnect() string { return msgs.text(textGamepadDisconnect) }
+
+// GamepadDisconnectDetail says "Close the current connection."
+// in the language the app shows under cx.
+func GamepadDisconnectDetail(cx *core.Scope) string { return For(cx).GamepadDisconnectDetail() }
+
+// GamepadDisconnectDetail is the package's GamepadDisconnectDetail in the language of msgs.
+func (msgs Messages) GamepadDisconnectDetail() string { return msgs.text(textGamepadDisconnectDetail) }
+
+// GamepadInformation says "Information"
+// in the language the app shows under cx.
+func GamepadInformation(cx *core.Scope) string { return For(cx).GamepadInformation() }
+
+// GamepadInformation is the package's GamepadInformation in the language of msgs.
+func (msgs Messages) GamepadInformation() string { return msgs.text(textGamepadInformation) }
+
+// GamepadInformationDetail says "Brand, model and controller manual."
+// in the language the app shows under cx.
+func GamepadInformationDetail(cx *core.Scope) string { return For(cx).GamepadInformationDetail() }
+
+// GamepadInformationDetail is the package's GamepadInformationDetail in the language of msgs.
+func (msgs Messages) GamepadInformationDetail() string {
+	return msgs.text(textGamepadInformationDetail)
+}
+
+// GamepadInformationTitle says "Information"
+// in the language the app shows under cx.
+func GamepadInformationTitle(cx *core.Scope) string { return For(cx).GamepadInformationTitle() }
+
+// GamepadInformationTitle is the package's GamepadInformationTitle in the language of msgs.
+func (msgs Messages) GamepadInformationTitle() string { return msgs.text(textGamepadInformationTitle) }
+
+// GamepadInformationSubtitle says "Set the brand and model to find the controller manual."
+// in the language the app shows under cx.
+func GamepadInformationSubtitle(cx *core.Scope) string { return For(cx).GamepadInformationSubtitle() }
+
+// GamepadInformationSubtitle is the package's GamepadInformationSubtitle in the language of msgs.
+func (msgs Messages) GamepadInformationSubtitle() string {
+	return msgs.text(textGamepadInformationSubtitle)
+}
+
+// GamepadInformationHeader says "Controller details"
+// in the language the app shows under cx.
+func GamepadInformationHeader(cx *core.Scope) string { return For(cx).GamepadInformationHeader() }
+
+// GamepadInformationHeader is the package's GamepadInformationHeader in the language of msgs.
+func (msgs Messages) GamepadInformationHeader() string {
+	return msgs.text(textGamepadInformationHeader)
+}
+
+// GamepadBrand says "Brand"
+// in the language the app shows under cx.
+func GamepadBrand(cx *core.Scope) string { return For(cx).GamepadBrand() }
+
+// GamepadBrand is the package's GamepadBrand in the language of msgs.
+func (msgs Messages) GamepadBrand() string { return msgs.text(textGamepadBrand) }
+
+// GamepadBrandPlaceholder says "e.g. Machenike"
+// in the language the app shows under cx.
+func GamepadBrandPlaceholder(cx *core.Scope) string { return For(cx).GamepadBrandPlaceholder() }
+
+// GamepadBrandPlaceholder is the package's GamepadBrandPlaceholder in the language of msgs.
+func (msgs Messages) GamepadBrandPlaceholder() string { return msgs.text(textGamepadBrandPlaceholder) }
+
+// GamepadModel says "Model"
+// in the language the app shows under cx.
+func GamepadModel(cx *core.Scope) string { return For(cx).GamepadModel() }
+
+// GamepadModel is the package's GamepadModel in the language of msgs.
+func (msgs Messages) GamepadModel() string { return msgs.text(textGamepadModel) }
+
+// GamepadModelPlaceholder says "e.g. G6"
+// in the language the app shows under cx.
+func GamepadModelPlaceholder(cx *core.Scope) string { return For(cx).GamepadModelPlaceholder() }
+
+// GamepadModelPlaceholder is the package's GamepadModelPlaceholder in the language of msgs.
+func (msgs Messages) GamepadModelPlaceholder() string { return msgs.text(textGamepadModelPlaceholder) }
+
+// GamepadBluetoothAddress says "Bluetooth address"
+// in the language the app shows under cx.
+func GamepadBluetoothAddress(cx *core.Scope) string { return For(cx).GamepadBluetoothAddress() }
+
+// GamepadBluetoothAddress is the package's GamepadBluetoothAddress in the language of msgs.
+func (msgs Messages) GamepadBluetoothAddress() string { return msgs.text(textGamepadBluetoothAddress) }
+
+// GamepadViewManual says "View manual"
+// in the language the app shows under cx.
+func GamepadViewManual(cx *core.Scope) string { return For(cx).GamepadViewManual() }
+
+// GamepadViewManual is the package's GamepadViewManual in the language of msgs.
+func (msgs Messages) GamepadViewManual() string { return msgs.text(textGamepadViewManual) }
+
+// GamepadViewManualDetail says "Search for the controller manual on manuals.plus."
+// in the language the app shows under cx.
+func GamepadViewManualDetail(cx *core.Scope) string { return For(cx).GamepadViewManualDetail() }
+
+// GamepadViewManualDetail is the package's GamepadViewManualDetail in the language of msgs.
+func (msgs Messages) GamepadViewManualDetail() string { return msgs.text(textGamepadViewManualDetail) }
+
+// GamepadEdit says "Edit"
+// in the language the app shows under cx.
+func GamepadEdit(cx *core.Scope) string { return For(cx).GamepadEdit() }
+
+// GamepadEdit is the package's GamepadEdit in the language of msgs.
+func (msgs Messages) GamepadEdit() string { return msgs.text(textGamepadEdit) }
+
+// GamepadSave says "Save"
+// in the language the app shows under cx.
+func GamepadSave(cx *core.Scope) string { return For(cx).GamepadSave() }
+
+// GamepadSave is the package's GamepadSave in the language of msgs.
+func (msgs Messages) GamepadSave() string { return msgs.text(textGamepadSave) }
+
+// GamepadInformationMissingFields says "Fill in the brand and model to open the manual."
+// in the language the app shows under cx.
+func GamepadInformationMissingFields(cx *core.Scope) string {
+	return For(cx).GamepadInformationMissingFields()
+}
+
+// GamepadInformationMissingFields is the package's GamepadInformationMissingFields in the language of msgs.
+func (msgs Messages) GamepadInformationMissingFields() string {
+	return msgs.text(textGamepadInformationMissingFields)
+}
+
+// GamepadInformationSaveFailed says "Could not save the controller information."
+// in the language the app shows under cx.
+func GamepadInformationSaveFailed(cx *core.Scope) string {
+	return For(cx).GamepadInformationSaveFailed()
+}
+
+// GamepadInformationSaveFailed is the package's GamepadInformationSaveFailed in the language of msgs.
+func (msgs Messages) GamepadInformationSaveFailed() string {
+	return msgs.text(textGamepadInformationSaveFailed)
+}
+
+// GamepadInformationLoadFailed says "Could not load the controller information."
+// in the language the app shows under cx.
+func GamepadInformationLoadFailed(cx *core.Scope) string {
+	return For(cx).GamepadInformationLoadFailed()
+}
+
+// GamepadInformationLoadFailed is the package's GamepadInformationLoadFailed in the language of msgs.
+func (msgs Messages) GamepadInformationLoadFailed() string {
+	return msgs.text(textGamepadInformationLoadFailed)
+}
+
+// GamepadInfoTitle says "Characteristics"
+// in the language the app shows under cx.
+func GamepadInfoTitle(cx *core.Scope) string { return For(cx).GamepadInfoTitle() }
+
+// GamepadInfoTitle is the package's GamepadInfoTitle in the language of msgs.
+func (msgs Messages) GamepadInfoTitle() string { return msgs.text(textGamepadInfoTitle) }
+
+// GamepadInfoSubtitle says "Controller information and supported features."
+// in the language the app shows under cx.
+func GamepadInfoSubtitle(cx *core.Scope) string { return For(cx).GamepadInfoSubtitle() }
+
+// GamepadInfoSubtitle is the package's GamepadInfoSubtitle in the language of msgs.
+func (msgs Messages) GamepadInfoSubtitle() string { return msgs.text(textGamepadInfoSubtitle) }
+
+// GamepadInfoHeader says "Controller information"
+// in the language the app shows under cx.
+func GamepadInfoHeader(cx *core.Scope) string { return For(cx).GamepadInfoHeader() }
+
+// GamepadInfoHeader is the package's GamepadInfoHeader in the language of msgs.
+func (msgs Messages) GamepadInfoHeader() string { return msgs.text(textGamepadInfoHeader) }
+
+// ControllerPreviewTitle says "Controller preview"
+// in the language the app shows under cx.
+func ControllerPreviewTitle(cx *core.Scope) string { return For(cx).ControllerPreviewTitle() }
+
+// ControllerPreviewTitle is the package's ControllerPreviewTitle in the language of msgs.
+func (msgs Messages) ControllerPreviewTitle() string { return msgs.text(textControllerPreviewTitle) }
+
+// ControllerPreviewXbox says "Xbox layout"
+// in the language the app shows under cx.
+func ControllerPreviewXbox(cx *core.Scope) string { return For(cx).ControllerPreviewXbox() }
+
+// ControllerPreviewXbox is the package's ControllerPreviewXbox in the language of msgs.
+func (msgs Messages) ControllerPreviewXbox() string { return msgs.text(textControllerPreviewXbox) }
+
+// ControllerPreviewNintendo says "Nintendo layout"
+// in the language the app shows under cx.
+func ControllerPreviewNintendo(cx *core.Scope) string { return For(cx).ControllerPreviewNintendo() }
+
+// ControllerPreviewNintendo is the package's ControllerPreviewNintendo in the language of msgs.
+func (msgs Messages) ControllerPreviewNintendo() string {
+	return msgs.text(textControllerPreviewNintendo)
+}
+
+// ControllerPreviewGyro says "Gyroscope"
+// in the language the app shows under cx.
+func ControllerPreviewGyro(cx *core.Scope) string { return For(cx).ControllerPreviewGyro() }
+
+// ControllerPreviewGyro is the package's ControllerPreviewGyro in the language of msgs.
+func (msgs Messages) ControllerPreviewGyro() string { return msgs.text(textControllerPreviewGyro) }
+
+// ControllerPreviewWaiting says "Waiting for controller input"
+// in the language the app shows under cx.
+func ControllerPreviewWaiting(cx *core.Scope) string { return For(cx).ControllerPreviewWaiting() }
+
+// ControllerPreviewWaiting is the package's ControllerPreviewWaiting in the language of msgs.
+func (msgs Messages) ControllerPreviewWaiting() string {
+	return msgs.text(textControllerPreviewWaiting)
+}
+
+// ControllerPreviewIdle says "No buttons pressed"
+// in the language the app shows under cx.
+func ControllerPreviewIdle(cx *core.Scope) string { return For(cx).ControllerPreviewIdle() }
+
+// ControllerPreviewIdle is the package's ControllerPreviewIdle in the language of msgs.
+func (msgs Messages) ControllerPreviewIdle() string { return msgs.text(textControllerPreviewIdle) }
+
+// ControllerPreviewLeftTrigger says "Left trigger"
+// in the language the app shows under cx.
+func ControllerPreviewLeftTrigger(cx *core.Scope) string {
+	return For(cx).ControllerPreviewLeftTrigger()
+}
+
+// ControllerPreviewLeftTrigger is the package's ControllerPreviewLeftTrigger in the language of msgs.
+func (msgs Messages) ControllerPreviewLeftTrigger() string {
+	return msgs.text(textControllerPreviewLeftTrigger)
+}
+
+// ControllerPreviewRightTrigger says "Right trigger"
+// in the language the app shows under cx.
+func ControllerPreviewRightTrigger(cx *core.Scope) string {
+	return For(cx).ControllerPreviewRightTrigger()
+}
+
+// ControllerPreviewRightTrigger is the package's ControllerPreviewRightTrigger in the language of msgs.
+func (msgs Messages) ControllerPreviewRightTrigger() string {
+	return msgs.text(textControllerPreviewRightTrigger)
+}
+
+// ControllerPreviewLeftStick says "Left stick"
+// in the language the app shows under cx.
+func ControllerPreviewLeftStick(cx *core.Scope) string { return For(cx).ControllerPreviewLeftStick() }
+
+// ControllerPreviewLeftStick is the package's ControllerPreviewLeftStick in the language of msgs.
+func (msgs Messages) ControllerPreviewLeftStick() string {
+	return msgs.text(textControllerPreviewLeftStick)
+}
+
+// ControllerPreviewRightStick says "Right stick"
+// in the language the app shows under cx.
+func ControllerPreviewRightStick(cx *core.Scope) string { return For(cx).ControllerPreviewRightStick() }
+
+// ControllerPreviewRightStick is the package's ControllerPreviewRightStick in the language of msgs.
+func (msgs Messages) ControllerPreviewRightStick() string {
+	return msgs.text(textControllerPreviewRightStick)
+}
 
 // ControllerConfigurationSubtitle says "Adjust your controller to suit your play style."
 // in the language the app shows under cx.
@@ -695,6 +1641,558 @@ func ControllerConfigurationTurbo(cx *core.Scope) string {
 // ControllerConfigurationTurbo is the package's ControllerConfigurationTurbo in the language of msgs.
 func (msgs Messages) ControllerConfigurationTurbo() string {
 	return msgs.text(textControllerConfigurationTurbo)
+}
+
+// ConfigLoading says "Reading controller configuration…"
+// in the language the app shows under cx.
+func ConfigLoading(cx *core.Scope) string { return For(cx).ConfigLoading() }
+
+// ConfigLoading is the package's ConfigLoading in the language of msgs.
+func (msgs Messages) ConfigLoading() string { return msgs.text(textConfigLoading) }
+
+// ConfigUnavailable says "Could not read the controller configuration."
+// in the language the app shows under cx.
+func ConfigUnavailable(cx *core.Scope) string { return For(cx).ConfigUnavailable() }
+
+// ConfigUnavailable is the package's ConfigUnavailable in the language of msgs.
+func (msgs Messages) ConfigUnavailable() string { return msgs.text(textConfigUnavailable) }
+
+// ConfigRetry says "Retry"
+// in the language the app shows under cx.
+func ConfigRetry(cx *core.Scope) string { return For(cx).ConfigRetry() }
+
+// ConfigRetry is the package's ConfigRetry in the language of msgs.
+func (msgs Messages) ConfigRetry() string { return msgs.text(textConfigRetry) }
+
+// ConfigSave says "Save"
+// in the language the app shows under cx.
+func ConfigSave(cx *core.Scope) string { return For(cx).ConfigSave() }
+
+// ConfigSave is the package's ConfigSave in the language of msgs.
+func (msgs Messages) ConfigSave() string { return msgs.text(textConfigSave) }
+
+// ConfigReset says "Reset"
+// in the language the app shows under cx.
+func ConfigReset(cx *core.Scope) string { return For(cx).ConfigReset() }
+
+// ConfigReset is the package's ConfigReset in the language of msgs.
+func (msgs Messages) ConfigReset() string { return msgs.text(textConfigReset) }
+
+// ConfigSaving says "Saving…"
+// in the language the app shows under cx.
+func ConfigSaving(cx *core.Scope) string { return For(cx).ConfigSaving() }
+
+// ConfigSaving is the package's ConfigSaving in the language of msgs.
+func (msgs Messages) ConfigSaving() string { return msgs.text(textConfigSaving) }
+
+// ConfigSaved says "Saved"
+// in the language the app shows under cx.
+func ConfigSaved(cx *core.Scope) string { return For(cx).ConfigSaved() }
+
+// ConfigSaved is the package's ConfigSaved in the language of msgs.
+func (msgs Messages) ConfigSaved() string { return msgs.text(textConfigSaved) }
+
+// ConfigUnsaved says "Unsaved changes"
+// in the language the app shows under cx.
+func ConfigUnsaved(cx *core.Scope) string { return For(cx).ConfigUnsaved() }
+
+// ConfigUnsaved is the package's ConfigUnsaved in the language of msgs.
+func (msgs Messages) ConfigUnsaved() string { return msgs.text(textConfigUnsaved) }
+
+// ConfigInvalid says "Check the values in this section."
+// in the language the app shows under cx.
+func ConfigInvalid(cx *core.Scope) string { return For(cx).ConfigInvalid() }
+
+// ConfigInvalid is the package's ConfigInvalid in the language of msgs.
+func (msgs Messages) ConfigInvalid() string { return msgs.text(textConfigInvalid) }
+
+// ConfigRaw says "Raw"
+// in the language the app shows under cx.
+func ConfigRaw(cx *core.Scope) string { return For(cx).ConfigRaw() }
+
+// ConfigRaw is the package's ConfigRaw in the language of msgs.
+func (msgs Messages) ConfigRaw() string { return msgs.text(textConfigRaw) }
+
+// ConfigAdvanced says "Advanced"
+// in the language the app shows under cx.
+func ConfigAdvanced(cx *core.Scope) string { return For(cx).ConfigAdvanced() }
+
+// ConfigAdvanced is the package's ConfigAdvanced in the language of msgs.
+func (msgs Messages) ConfigAdvanced() string { return msgs.text(textConfigAdvanced) }
+
+// ConfigStickLive says "Live stick position"
+// in the language the app shows under cx.
+func ConfigStickLive(cx *core.Scope) string { return For(cx).ConfigStickLive() }
+
+// ConfigStickLive is the package's ConfigStickLive in the language of msgs.
+func (msgs Messages) ConfigStickLive() string { return msgs.text(textConfigStickLive) }
+
+// ConfigStickWaiting says "Move the stick to see its live position."
+// in the language the app shows under cx.
+func ConfigStickWaiting(cx *core.Scope) string { return For(cx).ConfigStickWaiting() }
+
+// ConfigStickWaiting is the package's ConfigStickWaiting in the language of msgs.
+func (msgs Messages) ConfigStickWaiting() string { return msgs.text(textConfigStickWaiting) }
+
+// ConfigCenter says "Center"
+// in the language the app shows under cx.
+func ConfigCenter(cx *core.Scope) string { return For(cx).ConfigCenter() }
+
+// ConfigCenter is the package's ConfigCenter in the language of msgs.
+func (msgs Messages) ConfigCenter() string { return msgs.text(textConfigCenter) }
+
+// ConfigRange says "Range"
+// in the language the app shows under cx.
+func ConfigRange(cx *core.Scope) string { return For(cx).ConfigRange() }
+
+// ConfigRange is the package's ConfigRange in the language of msgs.
+func (msgs Messages) ConfigRange() string { return msgs.text(textConfigRange) }
+
+// ConfigCurve says "Curve"
+// in the language the app shows under cx.
+func ConfigCurve(cx *core.Scope) string { return For(cx).ConfigCurve() }
+
+// ConfigCurve is the package's ConfigCurve in the language of msgs.
+func (msgs Messages) ConfigCurve() string { return msgs.text(textConfigCurve) }
+
+// ConfigInvertX says "Invert X"
+// in the language the app shows under cx.
+func ConfigInvertX(cx *core.Scope) string { return For(cx).ConfigInvertX() }
+
+// ConfigInvertX is the package's ConfigInvertX in the language of msgs.
+func (msgs Messages) ConfigInvertX() string { return msgs.text(textConfigInvertX) }
+
+// ConfigInvertY says "Invert Y"
+// in the language the app shows under cx.
+func ConfigInvertY(cx *core.Scope) string { return For(cx).ConfigInvertY() }
+
+// ConfigInvertY is the package's ConfigInvertY in the language of msgs.
+func (msgs Messages) ConfigInvertY() string { return msgs.text(textConfigInvertY) }
+
+// ConfigSwapSticks says "Swap sticks"
+// in the language the app shows under cx.
+func ConfigSwapSticks(cx *core.Scope) string { return For(cx).ConfigSwapSticks() }
+
+// ConfigSwapSticks is the package's ConfigSwapSticks in the language of msgs.
+func (msgs Messages) ConfigSwapSticks() string { return msgs.text(textConfigSwapSticks) }
+
+// ConfigSwapTriggers says "Swap triggers"
+// in the language the app shows under cx.
+func ConfigSwapTriggers(cx *core.Scope) string { return For(cx).ConfigSwapTriggers() }
+
+// ConfigSwapTriggers is the package's ConfigSwapTriggers in the language of msgs.
+func (msgs Messages) ConfigSwapTriggers() string { return msgs.text(textConfigSwapTriggers) }
+
+// ConfigLeft says "Left"
+// in the language the app shows under cx.
+func ConfigLeft(cx *core.Scope) string { return For(cx).ConfigLeft() }
+
+// ConfigLeft is the package's ConfigLeft in the language of msgs.
+func (msgs Messages) ConfigLeft() string { return msgs.text(textConfigLeft) }
+
+// ConfigRight says "Right"
+// in the language the app shows under cx.
+func ConfigRight(cx *core.Scope) string { return For(cx).ConfigRight() }
+
+// ConfigRight is the package's ConfigRight in the language of msgs.
+func (msgs Messages) ConfigRight() string { return msgs.text(textConfigRight) }
+
+// ConfigShock says "Shock"
+// in the language the app shows under cx.
+func ConfigShock(cx *core.Scope) string { return For(cx).ConfigShock() }
+
+// ConfigShock is the package's ConfigShock in the language of msgs.
+func (msgs Messages) ConfigShock() string { return msgs.text(textConfigShock) }
+
+// ConfigIntensity says "Intensity"
+// in the language the app shows under cx.
+func ConfigIntensity(cx *core.Scope) string { return For(cx).ConfigIntensity() }
+
+// ConfigIntensity is the package's ConfigIntensity in the language of msgs.
+func (msgs Messages) ConfigIntensity() string { return msgs.text(textConfigIntensity) }
+
+// ConfigShutdown says "Auto-off"
+// in the language the app shows under cx.
+func ConfigShutdown(cx *core.Scope) string { return For(cx).ConfigShutdown() }
+
+// ConfigShutdown is the package's ConfigShutdown in the language of msgs.
+func (msgs Messages) ConfigShutdown() string { return msgs.text(textConfigShutdown) }
+
+// ConfigShutdownOff says "Never"
+// in the language the app shows under cx.
+func ConfigShutdownOff(cx *core.Scope) string { return For(cx).ConfigShutdownOff() }
+
+// ConfigShutdownOff is the package's ConfigShutdownOff in the language of msgs.
+func (msgs Messages) ConfigShutdownOff() string { return msgs.text(textConfigShutdownOff) }
+
+// ConfigSelectSource says "Select a button"
+// in the language the app shows under cx.
+func ConfigSelectSource(cx *core.Scope) string { return For(cx).ConfigSelectSource() }
+
+// ConfigSelectSource is the package's ConfigSelectSource in the language of msgs.
+func (msgs Messages) ConfigSelectSource() string { return msgs.text(textConfigSelectSource) }
+
+// ConfigSelectSourceHint says "Choose a physical button on the controller to change its output."
+// in the language the app shows under cx.
+func ConfigSelectSourceHint(cx *core.Scope) string { return For(cx).ConfigSelectSourceHint() }
+
+// ConfigSelectSourceHint is the package's ConfigSelectSourceHint in the language of msgs.
+func (msgs Messages) ConfigSelectSourceHint() string { return msgs.text(textConfigSelectSourceHint) }
+
+// ConfigOutputFor says "Output for {name}"
+// in the language the app shows under cx.
+func ConfigOutputFor(cx *core.Scope, name string) string { return For(cx).ConfigOutputFor(name) }
+
+// ConfigOutputFor is the package's ConfigOutputFor in the language of msgs.
+func (msgs Messages) ConfigOutputFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigOutputFor(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigOutputFor; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Output for " + msgs.arg(name)
+		case "es":
+			return "Salida para " + name
+		}
+	}
+}
+
+// ConfigCurrentOutput says "Current output"
+// in the language the app shows under cx.
+func ConfigCurrentOutput(cx *core.Scope) string { return For(cx).ConfigCurrentOutput() }
+
+// ConfigCurrentOutput is the package's ConfigCurrentOutput in the language of msgs.
+func (msgs Messages) ConfigCurrentOutput() string { return msgs.text(textConfigCurrentOutput) }
+
+// ConfigMatchPhysical says "Match physical"
+// in the language the app shows under cx.
+func ConfigMatchPhysical(cx *core.Scope) string { return For(cx).ConfigMatchPhysical() }
+
+// ConfigMatchPhysical is the package's ConfigMatchPhysical in the language of msgs.
+func (msgs Messages) ConfigMatchPhysical() string { return msgs.text(textConfigMatchPhysical) }
+
+// ConfigKeyGamepad says "Gamepad"
+// in the language the app shows under cx.
+func ConfigKeyGamepad(cx *core.Scope) string { return For(cx).ConfigKeyGamepad() }
+
+// ConfigKeyGamepad is the package's ConfigKeyGamepad in the language of msgs.
+func (msgs Messages) ConfigKeyGamepad() string { return msgs.text(textConfigKeyGamepad) }
+
+// ConfigKeySpecial says "Special"
+// in the language the app shows under cx.
+func ConfigKeySpecial(cx *core.Scope) string { return For(cx).ConfigKeySpecial() }
+
+// ConfigKeySpecial is the package's ConfigKeySpecial in the language of msgs.
+func (msgs Messages) ConfigKeySpecial() string { return msgs.text(textConfigKeySpecial) }
+
+// ConfigOff says "Off"
+// in the language the app shows under cx.
+func ConfigOff(cx *core.Scope) string { return For(cx).ConfigOff() }
+
+// ConfigOff is the package's ConfigOff in the language of msgs.
+func (msgs Messages) ConfigOff() string { return msgs.text(textConfigOff) }
+
+// ConfigManual says "Manual"
+// in the language the app shows under cx.
+func ConfigManual(cx *core.Scope) string { return For(cx).ConfigManual() }
+
+// ConfigManual is the package's ConfigManual in the language of msgs.
+func (msgs Messages) ConfigManual() string { return msgs.text(textConfigManual) }
+
+// ConfigAutomatic says "Automatic"
+// in the language the app shows under cx.
+func ConfigAutomatic(cx *core.Scope) string { return For(cx).ConfigAutomatic() }
+
+// ConfigAutomatic is the package's ConfigAutomatic in the language of msgs.
+func (msgs Messages) ConfigAutomatic() string { return msgs.text(textConfigAutomatic) }
+
+// ConfigTurboHint says "Tap a button to cycle between Off, Manual and Automatic."
+// in the language the app shows under cx.
+func ConfigTurboHint(cx *core.Scope) string { return For(cx).ConfigTurboHint() }
+
+// ConfigTurboHint is the package's ConfigTurboHint in the language of msgs.
+func (msgs Messages) ConfigTurboHint() string { return msgs.text(textConfigTurboHint) }
+
+// ConfigSpeed says "Speed"
+// in the language the app shows under cx.
+func ConfigSpeed(cx *core.Scope) string { return For(cx).ConfigSpeed() }
+
+// ConfigSpeed is the package's ConfigSpeed in the language of msgs.
+func (msgs Messages) ConfigSpeed() string { return msgs.text(textConfigSpeed) }
+
+// ConfigGlobalKeys says "Global keys"
+// in the language the app shows under cx.
+func ConfigGlobalKeys(cx *core.Scope) string { return For(cx).ConfigGlobalKeys() }
+
+// ConfigGlobalKeys is the package's ConfigGlobalKeys in the language of msgs.
+func (msgs Messages) ConfigGlobalKeys() string { return msgs.text(textConfigGlobalKeys) }
+
+// ConfigLightZone says "Zone {number}"
+// in the language the app shows under cx.
+func ConfigLightZone(cx *core.Scope, number string) string { return For(cx).ConfigLightZone(number) }
+
+// ConfigLightZone is the package's ConfigLightZone in the language of msgs.
+func (msgs Messages) ConfigLightZone(number string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigLightZone(number))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigLightZone; f != nil {
+			return f(number)
+		}
+		switch lang {
+		case "", "en":
+			return "Zone " + msgs.arg(number)
+		case "es":
+			return "Zona " + number
+		}
+	}
+}
+
+// ConfigColor says "Color"
+// in the language the app shows under cx.
+func ConfigColor(cx *core.Scope) string { return For(cx).ConfigColor() }
+
+// ConfigColor is the package's ConfigColor in the language of msgs.
+func (msgs Messages) ConfigColor() string { return msgs.text(textConfigColor) }
+
+// ConfigColorWhite says "White"
+// in the language the app shows under cx.
+func ConfigColorWhite(cx *core.Scope) string { return For(cx).ConfigColorWhite() }
+
+// ConfigColorWhite is the package's ConfigColorWhite in the language of msgs.
+func (msgs Messages) ConfigColorWhite() string { return msgs.text(textConfigColorWhite) }
+
+// ConfigColorRed says "Red"
+// in the language the app shows under cx.
+func ConfigColorRed(cx *core.Scope) string { return For(cx).ConfigColorRed() }
+
+// ConfigColorRed is the package's ConfigColorRed in the language of msgs.
+func (msgs Messages) ConfigColorRed() string { return msgs.text(textConfigColorRed) }
+
+// ConfigColorOrange says "Orange"
+// in the language the app shows under cx.
+func ConfigColorOrange(cx *core.Scope) string { return For(cx).ConfigColorOrange() }
+
+// ConfigColorOrange is the package's ConfigColorOrange in the language of msgs.
+func (msgs Messages) ConfigColorOrange() string { return msgs.text(textConfigColorOrange) }
+
+// ConfigColorYellow says "Yellow"
+// in the language the app shows under cx.
+func ConfigColorYellow(cx *core.Scope) string { return For(cx).ConfigColorYellow() }
+
+// ConfigColorYellow is the package's ConfigColorYellow in the language of msgs.
+func (msgs Messages) ConfigColorYellow() string { return msgs.text(textConfigColorYellow) }
+
+// ConfigColorGreen says "Green"
+// in the language the app shows under cx.
+func ConfigColorGreen(cx *core.Scope) string { return For(cx).ConfigColorGreen() }
+
+// ConfigColorGreen is the package's ConfigColorGreen in the language of msgs.
+func (msgs Messages) ConfigColorGreen() string { return msgs.text(textConfigColorGreen) }
+
+// ConfigColorCyan says "Cyan"
+// in the language the app shows under cx.
+func ConfigColorCyan(cx *core.Scope) string { return For(cx).ConfigColorCyan() }
+
+// ConfigColorCyan is the package's ConfigColorCyan in the language of msgs.
+func (msgs Messages) ConfigColorCyan() string { return msgs.text(textConfigColorCyan) }
+
+// ConfigColorBlue says "Blue"
+// in the language the app shows under cx.
+func ConfigColorBlue(cx *core.Scope) string { return For(cx).ConfigColorBlue() }
+
+// ConfigColorBlue is the package's ConfigColorBlue in the language of msgs.
+func (msgs Messages) ConfigColorBlue() string { return msgs.text(textConfigColorBlue) }
+
+// ConfigColorPurple says "Purple"
+// in the language the app shows under cx.
+func ConfigColorPurple(cx *core.Scope) string { return For(cx).ConfigColorPurple() }
+
+// ConfigColorPurple is the package's ConfigColorPurple in the language of msgs.
+func (msgs Messages) ConfigColorPurple() string { return msgs.text(textConfigColorPurple) }
+
+// ConfigColorPink says "Pink"
+// in the language the app shows under cx.
+func ConfigColorPink(cx *core.Scope) string { return For(cx).ConfigColorPink() }
+
+// ConfigColorPink is the package's ConfigColorPink in the language of msgs.
+func (msgs Messages) ConfigColorPink() string { return msgs.text(textConfigColorPink) }
+
+// ConfigColorOff says "Off"
+// in the language the app shows under cx.
+func ConfigColorOff(cx *core.Scope) string { return For(cx).ConfigColorOff() }
+
+// ConfigColorOff is the package's ConfigColorOff in the language of msgs.
+func (msgs Messages) ConfigColorOff() string { return msgs.text(textConfigColorOff) }
+
+// ConfigBrightness says "Brightness"
+// in the language the app shows under cx.
+func ConfigBrightness(cx *core.Scope) string { return For(cx).ConfigBrightness() }
+
+// ConfigBrightness is the package's ConfigBrightness in the language of msgs.
+func (msgs Messages) ConfigBrightness() string { return msgs.text(textConfigBrightness) }
+
+// ConfigBreathing says "Breathing"
+// in the language the app shows under cx.
+func ConfigBreathing(cx *core.Scope) string { return For(cx).ConfigBreathing() }
+
+// ConfigBreathing is the package's ConfigBreathing in the language of msgs.
+func (msgs Messages) ConfigBreathing() string { return msgs.text(textConfigBreathing) }
+
+// ConfigApplyAll says "Apply to all zones"
+// in the language the app shows under cx.
+func ConfigApplyAll(cx *core.Scope) string { return For(cx).ConfigApplyAll() }
+
+// ConfigApplyAll is the package's ConfigApplyAll in the language of msgs.
+func (msgs Messages) ConfigApplyAll() string { return msgs.text(textConfigApplyAll) }
+
+// ConfigMacroSlot says "Macro {name}"
+// in the language the app shows under cx.
+func ConfigMacroSlot(cx *core.Scope, name string) string { return For(cx).ConfigMacroSlot(name) }
+
+// ConfigMacroSlot is the package's ConfigMacroSlot in the language of msgs.
+func (msgs Messages) ConfigMacroSlot(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigMacroSlot(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigMacroSlot; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Macro " + msgs.arg(name)
+		case "es":
+			return "Macro " + name
+		}
+	}
+}
+
+// ConfigMacroStep says "Step {number}"
+// in the language the app shows under cx.
+func ConfigMacroStep(cx *core.Scope, number string) string { return For(cx).ConfigMacroStep(number) }
+
+// ConfigMacroStep is the package's ConfigMacroStep in the language of msgs.
+func (msgs Messages) ConfigMacroStep(number string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigMacroStep(number))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigMacroStep; f != nil {
+			return f(number)
+		}
+		switch lang {
+		case "", "en":
+			return "Step " + msgs.arg(number)
+		case "es":
+			return "Paso " + number
+		}
+	}
+}
+
+// ConfigMacroAddStep says "Add step"
+// in the language the app shows under cx.
+func ConfigMacroAddStep(cx *core.Scope) string { return For(cx).ConfigMacroAddStep() }
+
+// ConfigMacroAddStep is the package's ConfigMacroAddStep in the language of msgs.
+func (msgs Messages) ConfigMacroAddStep() string { return msgs.text(textConfigMacroAddStep) }
+
+// ConfigMacroDuplicate says "Duplicate"
+// in the language the app shows under cx.
+func ConfigMacroDuplicate(cx *core.Scope) string { return For(cx).ConfigMacroDuplicate() }
+
+// ConfigMacroDuplicate is the package's ConfigMacroDuplicate in the language of msgs.
+func (msgs Messages) ConfigMacroDuplicate() string { return msgs.text(textConfigMacroDuplicate) }
+
+// ConfigMacroDelete says "Delete"
+// in the language the app shows under cx.
+func ConfigMacroDelete(cx *core.Scope) string { return For(cx).ConfigMacroDelete() }
+
+// ConfigMacroDelete is the package's ConfigMacroDelete in the language of msgs.
+func (msgs Messages) ConfigMacroDelete() string { return msgs.text(textConfigMacroDelete) }
+
+// ConfigMacroPause says "Pause"
+// in the language the app shows under cx.
+func ConfigMacroPause(cx *core.Scope) string { return For(cx).ConfigMacroPause() }
+
+// ConfigMacroPause is the package's ConfigMacroPause in the language of msgs.
+func (msgs Messages) ConfigMacroPause() string { return msgs.text(textConfigMacroPause) }
+
+// ConfigMacroHold says "Hold"
+// in the language the app shows under cx.
+func ConfigMacroHold(cx *core.Scope) string { return For(cx).ConfigMacroHold() }
+
+// ConfigMacroHold is the package's ConfigMacroHold in the language of msgs.
+func (msgs Messages) ConfigMacroHold() string { return msgs.text(textConfigMacroHold) }
+
+// ConfigMacroReleaseHint says "Each step releases its buttons after the hold and waits for its pause."
+// in the language the app shows under cx.
+func ConfigMacroReleaseHint(cx *core.Scope) string { return For(cx).ConfigMacroReleaseHint() }
+
+// ConfigMacroReleaseHint is the package's ConfigMacroReleaseHint in the language of msgs.
+func (msgs Messages) ConfigMacroReleaseHint() string { return msgs.text(textConfigMacroReleaseHint) }
+
+// ConfigMacroDuration says "Duration"
+// in the language the app shows under cx.
+func ConfigMacroDuration(cx *core.Scope) string { return For(cx).ConfigMacroDuration() }
+
+// ConfigMacroDuration is the package's ConfigMacroDuration in the language of msgs.
+func (msgs Messages) ConfigMacroDuration() string { return msgs.text(textConfigMacroDuration) }
+
+// ConfigMacroButtons says "Buttons"
+// in the language the app shows under cx.
+func ConfigMacroButtons(cx *core.Scope) string { return For(cx).ConfigMacroButtons() }
+
+// ConfigMacroButtons is the package's ConfigMacroButtons in the language of msgs.
+func (msgs Messages) ConfigMacroButtons() string { return msgs.text(textConfigMacroButtons) }
+
+// ConfigMs says "{value} ms"
+// in the language the app shows under cx.
+func ConfigMs(cx *core.Scope, value string) string { return For(cx).ConfigMs(value) }
+
+// ConfigMs is the package's ConfigMs in the language of msgs.
+func (msgs Messages) ConfigMs(value string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigMs(value))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigMs; f != nil {
+			return f(value)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(value) + " ms"
+		case "es":
+			return value + " ms"
+		}
+	}
+}
+
+// ConfigSeconds says "{value} s"
+// in the language the app shows under cx.
+func ConfigSeconds(cx *core.Scope, value string) string { return For(cx).ConfigSeconds(value) }
+
+// ConfigSeconds is the package's ConfigSeconds in the language of msgs.
+func (msgs Messages) ConfigSeconds(value string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfigSeconds(value))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ConfigSeconds; f != nil {
+			return f(value)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(value) + " s"
+		case "es":
+			return value + " s"
+		}
+	}
 }
 
 // ProtocolLabel says "Protocol"
@@ -1027,12 +2525,81 @@ func AccountTitle(cx *core.Scope) string { return For(cx).AccountTitle() }
 // AccountTitle is the package's AccountTitle in the language of msgs.
 func (msgs Messages) AccountTitle() string { return msgs.text(textAccountTitle) }
 
-// AccountBody says "Profile settings are coming soon."
+// AccountSubtitle says "Sign in, connect your controller and join the game."
 // in the language the app shows under cx.
-func AccountBody(cx *core.Scope) string { return For(cx).AccountBody() }
+func AccountSubtitle(cx *core.Scope) string { return For(cx).AccountSubtitle() }
 
-// AccountBody is the package's AccountBody in the language of msgs.
-func (msgs Messages) AccountBody() string { return msgs.text(textAccountBody) }
+// AccountSubtitle is the package's AccountSubtitle in the language of msgs.
+func (msgs Messages) AccountSubtitle() string { return msgs.text(textAccountSubtitle) }
+
+// AccountEmail says "Email"
+// in the language the app shows under cx.
+func AccountEmail(cx *core.Scope) string { return For(cx).AccountEmail() }
+
+// AccountEmail is the package's AccountEmail in the language of msgs.
+func (msgs Messages) AccountEmail() string { return msgs.text(textAccountEmail) }
+
+// AccountEmailPlaceholder says "gophergamer@golang.com"
+// in the language the app shows under cx.
+func AccountEmailPlaceholder(cx *core.Scope) string { return For(cx).AccountEmailPlaceholder() }
+
+// AccountEmailPlaceholder is the package's AccountEmailPlaceholder in the language of msgs.
+func (msgs Messages) AccountEmailPlaceholder() string { return msgs.text(textAccountEmailPlaceholder) }
+
+// AccountPassword says "Password"
+// in the language the app shows under cx.
+func AccountPassword(cx *core.Scope) string { return For(cx).AccountPassword() }
+
+// AccountPassword is the package's AccountPassword in the language of msgs.
+func (msgs Messages) AccountPassword() string { return msgs.text(textAccountPassword) }
+
+// AccountPasswordPlaceholder says "gokiller321"
+// in the language the app shows under cx.
+func AccountPasswordPlaceholder(cx *core.Scope) string { return For(cx).AccountPasswordPlaceholder() }
+
+// AccountPasswordPlaceholder is the package's AccountPasswordPlaceholder in the language of msgs.
+func (msgs Messages) AccountPasswordPlaceholder() string {
+	return msgs.text(textAccountPasswordPlaceholder)
+}
+
+// AccountSignIn says "Sign in"
+// in the language the app shows under cx.
+func AccountSignIn(cx *core.Scope) string { return For(cx).AccountSignIn() }
+
+// AccountSignIn is the package's AccountSignIn in the language of msgs.
+func (msgs Messages) AccountSignIn() string { return msgs.text(textAccountSignIn) }
+
+// AccountCreate says "Create account"
+// in the language the app shows under cx.
+func AccountCreate(cx *core.Scope) string { return For(cx).AccountCreate() }
+
+// AccountCreate is the package's AccountCreate in the language of msgs.
+func (msgs Messages) AccountCreate() string { return msgs.text(textAccountCreate) }
+
+// AccountConfirmPassword says "Confirm password"
+// in the language the app shows under cx.
+func AccountConfirmPassword(cx *core.Scope) string { return For(cx).AccountConfirmPassword() }
+
+// AccountConfirmPassword is the package's AccountConfirmPassword in the language of msgs.
+func (msgs Messages) AccountConfirmPassword() string { return msgs.text(textAccountConfirmPassword) }
+
+// AccountConfirmPasswordPlaceholder says "Repeat your password"
+// in the language the app shows under cx.
+func AccountConfirmPasswordPlaceholder(cx *core.Scope) string {
+	return For(cx).AccountConfirmPasswordPlaceholder()
+}
+
+// AccountConfirmPasswordPlaceholder is the package's AccountConfirmPasswordPlaceholder in the language of msgs.
+func (msgs Messages) AccountConfirmPasswordPlaceholder() string {
+	return msgs.text(textAccountConfirmPasswordPlaceholder)
+}
+
+// AccountBackToSignIn says "Back to sign in"
+// in the language the app shows under cx.
+func AccountBackToSignIn(cx *core.Scope) string { return For(cx).AccountBackToSignIn() }
+
+// AccountBackToSignIn is the package's AccountBackToSignIn in the language of msgs.
+func (msgs Messages) AccountBackToSignIn() string { return msgs.text(textAccountBackToSignIn) }
 
 // Compatible says "Compatible"
 // in the language the app shows under cx.

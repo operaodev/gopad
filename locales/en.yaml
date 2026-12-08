@@ -1,10 +1,112 @@
-appName: GoPad
 connectionSection: Connection
 gamepadSection: Gamepad
 gamepadSubtitle: Check your controller status and connection.
+gamepadOptionsTitle: Available options
+gamepadConfigure: Configure controller
+gamepadConfigureDetail: Buttons, sticks, triggers and more.
+gamepadViewInfo: View characteristics
+gamepadViewInfoDetail: Protocol, firmware and controller features.
+gamepadDisconnect: Disconnect controller
+gamepadDisconnectDetail: Close the current connection.
+gamepadInformation: Information
+gamepadInformationDetail: Brand, model and controller manual.
+gamepadInformationTitle: Information
+gamepadInformationSubtitle: Set the brand and model to find the controller manual.
+gamepadInformationHeader: Controller details
+gamepadBrand: Brand
+gamepadBrandPlaceholder: e.g. Machenike
+gamepadModel: Model
+gamepadModelPlaceholder: e.g. G6
+gamepadBluetoothAddress: Bluetooth address
+gamepadViewManual: View manual
+gamepadViewManualDetail: Search for the controller manual on manuals.plus.
+gamepadEdit: Edit
+gamepadSave: Save
+gamepadInformationMissingFields: Fill in the brand and model to open the manual.
+gamepadInformationSaveFailed: Could not save the controller information.
+gamepadInformationLoadFailed: Could not load the controller information.
+gamepadInfoTitle: Characteristics
+gamepadInfoSubtitle: Controller information and supported features.
+gamepadInfoHeader: Controller information
+controllerPreviewTitle: Controller preview
+controllerPreviewXbox: Xbox layout
+controllerPreviewNintendo: Nintendo layout
+controllerPreviewGyro: Gyroscope
+controllerPreviewWaiting: Waiting for controller input
+controllerPreviewIdle: No buttons pressed
+controllerPreviewLeftTrigger: Left trigger
+controllerPreviewRightTrigger: Right trigger
+controllerPreviewLeftStick: Left stick
+controllerPreviewRightStick: Right stick
 controllerConfigurationSubtitle: Adjust your controller to suit your play style.
 controllerConfigurationVibration: Vibration
 controllerConfigurationTurbo: Turbo
+configLoading: Reading controller configuration…
+configUnavailable: Could not read the controller configuration.
+configRetry: Retry
+configSave: Save
+configReset: Reset
+configSaving: Saving…
+configSaved: Saved
+configUnsaved: Unsaved changes
+configInvalid: Check the values in this section.
+configRaw: Raw
+configAdvanced: Advanced
+configStickLive: Live stick position
+configStickWaiting: Move the stick to see its live position.
+configCenter: Center
+configRange: Range
+configCurve: Curve
+configInvertX: Invert X
+configInvertY: Invert Y
+configSwapSticks: Swap sticks
+configSwapTriggers: Swap triggers
+configLeft: Left
+configRight: Right
+configShock: Shock
+configIntensity: Intensity
+configShutdown: Auto-off
+configShutdownOff: Never
+configSelectSource: Select a button
+configSelectSourceHint: Choose a physical button on the controller to change its output.
+configOutputFor: "Output for {name}"
+configCurrentOutput: Current output
+configMatchPhysical: Match physical
+configKeyGamepad: Gamepad
+configKeySpecial: Special
+configOff: Off
+configManual: Manual
+configAutomatic: Automatic
+configTurboHint: Tap a button to cycle between Off, Manual and Automatic.
+configSpeed: Speed
+configGlobalKeys: Global keys
+configLightZone: "Zone {number}"
+configColor: Color
+configColorWhite: White
+configColorRed: Red
+configColorOrange: Orange
+configColorYellow: Yellow
+configColorGreen: Green
+configColorCyan: Cyan
+configColorBlue: Blue
+configColorPurple: Purple
+configColorPink: Pink
+configColorOff: Off
+configBrightness: Brightness
+configBreathing: Breathing
+configApplyAll: Apply to all zones
+configMacroSlot: "Macro {name}"
+configMacroStep: "Step {number}"
+configMacroAddStep: Add step
+configMacroDuplicate: Duplicate
+configMacroDelete: Delete
+configMacroPause: Pause
+configMacroHold: Hold
+configMacroReleaseHint: Each step releases its buttons after the hold and waits for its pause.
+configMacroDuration: Duration
+configMacroButtons: Buttons
+configMs: "{value} ms"
+configSeconds: "{value} s"
 protocolLabel: Protocol
 capabilitiesVid: VID
 capabilitiesPid: PID
@@ -51,7 +153,16 @@ themeDark: Dark
 themeLight: Light
 accountButton: Account
 accountTitle: Account
-accountBody: Profile settings are coming soon.
+accountSubtitle: Sign in, connect your controller and join the game.
+accountEmail: Email
+accountEmailPlaceholder: gophergamer@golang.com
+accountPassword: Password
+accountPasswordPlaceholder: gokiller321
+accountSignIn: Sign in
+accountCreate: Create account
+accountConfirmPassword: Confirm password
+accountConfirmPasswordPlaceholder: Repeat your password
+accountBackToSignIn: Back to sign in
 compatible: Compatible
 notCompatible: Not compatible
 connectingBody: The connection is in progress.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/gamepad"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/operaodev/gopad/services"
 )
@@ -24,6 +25,8 @@ type fakeDeviceService struct {
 	protocolFirmware     services.FirmwareStatus
 	protocolFirmwareErr  error
 	protocolFirmwareGate <-chan struct{}
+	protocolConfig       *services.ControllerConfig
+	lastSession          *fakeProtocolSession
 	onDevicesChanged     func([]services.Device)
 	onConnected          func(services.Device)
 	onDisconnected       func(services.Device)
@@ -137,6 +140,7 @@ func (f *fakeDeviceService) OpenProtocol(context.Context) (services.ProtocolSess
 	firmware := f.protocolFirmware
 	firmwareErr := f.protocolFirmwareErr
 	firmwareGate := f.protocolFirmwareGate
+	config := f.protocolConfig
 	f.mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -147,12 +151,43 @@ func (f *fakeDeviceService) OpenProtocol(context.Context) (services.ProtocolSess
 	if firmware.Latest == "" {
 		firmware = defaultFirmwareStatus()
 	}
-	return &fakeProtocolSession{
+	if config == nil {
+		config = defaultControllerConfig()
+	}
+	session := &fakeProtocolSession{
 		capabilities: caps,
 		firmware:     firmware,
 		firmwareErr:  firmwareErr,
 		firmwareGate: firmwareGate,
-	}, nil
+		config:       config,
+	}
+	f.mu.Lock()
+	f.lastSession = session
+	f.mu.Unlock()
+	return session, nil
+}
+
+func (f *fakeDeviceService) configReads() int {
+	f.mu.Lock()
+	session := f.lastSession
+	f.mu.Unlock()
+	if session == nil {
+		return 0
+	}
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	return session.configReads
+}
+
+func (f *fakeDeviceService) appliedConfigs() []services.ControllerConfig {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.lastSession == nil {
+		return nil
+	}
+	f.lastSession.mu.Lock()
+	defer f.lastSession.mu.Unlock()
+	return append([]services.ControllerConfig(nil), f.lastSession.applied...)
 }
 
 func (f *fakeDeviceService) Close() error { return nil }
@@ -165,6 +200,7 @@ type fakeProtocolSession struct {
 	firmwareErr  error
 	firmwareGate <-chan struct{}
 	config       *services.ControllerConfig
+	configReads  int
 	applied      []services.ControllerConfig
 	closed       bool
 }
@@ -190,6 +226,9 @@ func (s *fakeProtocolSession) FirmwareStatus(ctx context.Context) (*services.Fir
 }
 
 func (s *fakeProtocolSession) ReadConfig(context.Context) (*services.ControllerConfig, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.configReads++
 	if s.config != nil {
 		return s.config, nil
 	}
@@ -238,6 +277,47 @@ func defaultFirmwareStatus() services.FirmwareStatus {
 	return services.FirmwareStatus{Latest: "1.05", Updated: true}
 }
 
+func defaultControllerConfig() *services.ControllerConfig {
+	physical := []services.KeyCode{
+		services.KeyA, services.KeyB, services.KeyX, services.KeyY,
+		services.KeyLB, services.KeyRB, services.KeyLT, services.KeyRT,
+		services.KeySelect, services.KeyStart, services.KeyL3, services.KeyR3,
+		services.KeyDpadUp, services.KeyDpadDown, services.KeyDpadLeft, services.KeyDpadRight,
+	}
+	pairs := make([]services.ButtonMapping, len(physical))
+	for i, key := range physical {
+		pairs[i] = services.ButtonMapping{Input: key, Output: key}
+	}
+	motors := services.MotorConfig{Left: 180, Right: 180, LeftShock: 120, RightShock: 120}
+	_ = motors.SetShutdownAfter(5 * time.Minute)
+	layout := defaultMacroLayout()
+	macro := services.Macro{
+		Slot:   0,
+		Loop:   100 * time.Millisecond,
+		Layout: append(services.MacroLayout(nil), layout...),
+		Steps: []services.MacroStep{
+			{Duration: 20 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
+			{Duration: 50 * time.Millisecond, Pause: 30 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},
+		},
+	}
+	return &services.ControllerConfig{
+		Buttons: &services.ButtonMappings{Pairs: pairs, Physical: physical},
+		Sticks: &services.StickSettings{
+			Left:  services.StickSideSettings{Center: 128, Range: 220, Curve: [4]byte{10, 80, 170, 240}},
+			Right: services.StickSideSettings{Center: 128, Range: 220, Curve: [4]byte{10, 80, 170, 240}},
+		},
+		Triggers: &services.TriggerSettings{
+			Left:  services.TriggerSideSettings{Center: 20, Range: 235, Curve: [4]byte{0, 64, 160, 255}},
+			Right: services.TriggerSideSettings{Center: 20, Range: 235, Curve: [4]byte{0, 64, 160, 255}},
+		},
+		Motors:      &motors,
+		Turbo:       &services.TurboSettings{Speed: 80, GlobalKeys: [2]services.KeyCode{services.KeyStart, services.KeySelect}, Supported: []services.KeyCode{services.KeyA, services.KeyB, services.KeyX, services.KeyLB}, Keys: []services.TurboKey{{Key: services.KeyA, Mode: services.TurboManual}, {Key: services.KeyB, Mode: services.TurboAutomatic}}},
+		Lights:      []services.Light{{Zone: 1, R: 52, G: 120, B: 255, Brightness: 200, Speed: 12}, {Zone: 2, R: 255, G: 54, B: 54, Brightness: 120}},
+		Macros:      []services.Macro{macro},
+		MacroLayout: layout,
+	}
+}
+
 func (f *fakeDeviceService) lastConnectAddress() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -281,7 +361,7 @@ func startAppWith(t *testing.T, service deviceConnector, locale string, opts ...
 	options := append([]nsgotest.Option{nsgotest.Locale(locale)}, opts...)
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		cx.SetAppearance(core.AppearanceDark)
-		cx.SetTheme(steamTheme())
+		cx.SetTheme(gopadTheme())
 		return newAppModel(cx, service).view()
 	}, options...)
 }
@@ -307,10 +387,47 @@ func TestDevicesPanelClosesAndReopens(t *testing.T) {
 
 	app := startApp(t, service, "en")
 	app.WaitFor("id:connection-screen", time.Second)
-	app.Press("id:connection-back")
+	app.Press("id:gamepad-trigger")
 	app.WaitForGone("id:connection-screen", time.Second)
-	app.Press("id:home-find")
+	app.Press("id:devices-trigger")
 	app.WaitFor("id:connection-screen", time.Second)
+}
+
+func TestMainSectionsHideBackButton(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	app.WaitFor("id:connection-screen", time.Second)
+	if app.Exists("id:connection-back") {
+		t.Fatal("Connection is a main section and shows a back button")
+	}
+
+	app.Press("label:Connect to KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-options", time.Second)
+	if app.Exists("id:gamepad-back") {
+		t.Fatal("Gamepad is a main section and shows a back button")
+	}
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Find("id:gamepad-information-back")
+	app.Press("id:gamepad-info-characteristics")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Find("id:gamepad-info-back")
+
+	app.Press("id:settings-trigger")
+	app.WaitFor("id:settings-screen", time.Second)
+	if app.Exists("id:settings-back") {
+		t.Fatal("Settings is a main section and shows a back button")
+	}
+	app.Press("id:settings-language")
+	app.WaitFor("id:language-screen", time.Second)
+	app.Find("id:language-back")
+
+	app.Press("id:account-trigger")
+	app.WaitFor("id:account-screen", time.Second)
+	if app.Exists("id:account-back") {
+		t.Fatal("Account is a main section and shows a back button")
+	}
 }
 
 func TestGamepadSectionShowsNoController(t *testing.T) {
@@ -354,6 +471,10 @@ func TestGamepadSectionShowsCapabilities(t *testing.T) {
 	app.WaitFor("id:connected", time.Second)
 
 	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("id:gamepad-info-characteristics")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
 	app.WaitFor("text:1.05", time.Second)
 	checks := map[string]string{
@@ -380,6 +501,124 @@ func TestGamepadSectionShowsCapabilities(t *testing.T) {
 	}
 }
 
+func TestGamepadDisconnectOption(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-disconnect")
+	app.WaitForGone("id:gamepad-options", time.Second)
+	app.WaitFor("id:home-disconnected-title", time.Second)
+}
+
+func TestOpeningGamepadPrefetchesConfiguration(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openGamepadScreen(t, app)
+
+	app.WaitUntil(time.Second, func() bool { return service.configReads() == 1 })
+	if got := service.configReads(); got != 1 {
+		t.Fatalf("configuration reads = %d, want 1", got)
+	}
+
+	app.Press("id:gamepad-configure")
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	if got := service.configReads(); got != 1 {
+		t.Fatalf("configuration reads after opening settings = %d, want 1", got)
+	}
+}
+
+func TestGamepadInformationSavesBrandModelAndOpensManual(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	if got := app.Find("id:gamepad-info-address").Text; got != "supported" {
+		t.Fatalf("address = %q, want supported", got)
+	}
+	app.Type("id:gamepad-info-brand", "Machenike")
+	app.Type("id:gamepad-info-model", "G6")
+	app.Press("id:gamepad-info-save")
+	app.WaitFor("id:gamepad-info-edit", time.Second)
+
+	app.Press("id:gamepad-info-manual")
+	wantURL := "https://manuals.plus/deep-search?query=Machenike+G6&manuals_search_submitted=1"
+	if len(app.OpenedURLs) != 1 || app.OpenedURLs[0] != wantURL {
+		t.Fatalf("opened URLs = %v, want %q", app.OpenedURLs, wantURL)
+	}
+
+	app.Press("id:gamepad-information-back")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	if got := app.Find("id:gamepad-info-brand").Text; got != "Machenike" {
+		t.Fatalf("brand = %q, want Machenike", got)
+	}
+	if got := app.Find("id:gamepad-info-model").Text; got != "G6" {
+		t.Fatalf("model = %q, want G6", got)
+	}
+	app.Find("id:gamepad-info-edit")
+
+	app.Press("id:gamepad-info-edit")
+	app.Clear("id:gamepad-info-model")
+	app.Type("id:gamepad-info-model", "G6 Pro")
+	app.Press("id:gamepad-info-save")
+	app.WaitFor("id:gamepad-info-edit", time.Second)
+	app.Press("id:gamepad-information-back")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	if got := app.Find("id:gamepad-info-model").Text; got != "G6 Pro" {
+		t.Fatalf("model after update = %q, want G6 Pro", got)
+	}
+}
+
+func TestGamepadInformationOpensCharacteristics(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("id:gamepad-info-characteristics")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Press("id:gamepad-info-back")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+}
+
+func TestGamepadInformationKeepsDraftAfterCharacteristics(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Type("id:gamepad-info-brand", "Machenike")
+	app.Type("id:gamepad-info-model", "G6")
+	app.Press("id:gamepad-info-characteristics")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Press("id:gamepad-info-back")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+
+	if got := app.Find("id:gamepad-info-brand").Text; got != "Machenike" {
+		t.Fatalf("brand after returning = %q, want the unsaved draft", got)
+	}
+	if got := app.Find("id:gamepad-info-model").Text; got != "G6" {
+		t.Fatalf("model after returning = %q, want the unsaved draft", got)
+	}
+}
+
+func TestGamepadManualNeedsBrandAndModel(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("id:gamepad-info-manual")
+	app.WaitFor("text:Fill in the brand and model to open the manual.", time.Second)
+	if len(app.OpenedURLs) != 0 {
+		t.Fatalf("opened URLs = %v, want none", app.OpenedURLs)
+	}
+}
+
 func TestConfigureControllerChangesSidebar(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
 		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
@@ -391,14 +630,11 @@ func TestConfigureControllerChangesSidebar(t *testing.T) {
 	app.WaitFor("id:connected", time.Second)
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:gamepad-screen", time.Second)
-	app.Press("id:home-manage")
+	app.Press("id:gamepad-configure")
 	app.WaitFor("id:controller-config-screen", time.Second)
 
 	if app.Exists("id:main-sidebar") {
 		t.Fatal("main sidebar remained visible in controller configuration")
-	}
-	if got := app.Find("id:sidebar-gopad-label").Text; got != "GoPad" {
-		t.Fatalf("sidebar home label = %q, want GoPad", got)
 	}
 	labels := map[string]string{
 		"joysticks": "Joysticks",
@@ -430,20 +666,15 @@ func TestConfigureControllerChangesSidebar(t *testing.T) {
 		}
 	}
 
-	app.Press("id:sidebar-gopad")
+	app.Press("id:controller-config-back")
 	app.WaitFor("id:gamepad-screen", time.Second)
 	app.WaitForGone("id:controller-config-screen", time.Second)
-	if !app.Exists("id:main-sidebar") || app.Exists("id:sidebar-gopad") {
-		t.Fatal("GoPad did not restore the main sidebar")
+	if !app.Exists("id:main-sidebar") {
+		t.Fatal("the configuration back button did not restore the main sidebar")
 	}
-	if got := app.Find("id:sidebar-gopad-main-label").Text; got != "GoPad" {
-		t.Fatalf("main sidebar GoPad label = %q, want GoPad", got)
-	}
-	app.Press("id:sidebar-gopad-main")
-	app.WaitFor("id:home-connected", time.Second)
 }
 
-func TestGamepadRendersGridBeforeFirmware(t *testing.T) {
+func TestGamepadRendersCharacteristicsBeforeFirmware(t *testing.T) {
 	firmwareGate := make(chan struct{})
 	service := &fakeDeviceService{
 		devices: []services.Device{
@@ -457,6 +688,10 @@ func TestGamepadRendersGridBeforeFirmware(t *testing.T) {
 	app.Press("label:Connect to KeyLinker Pad")
 	app.WaitFor("id:connected", time.Second)
 	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("id:gamepad-info-characteristics")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
 
 	if got := app.Find("id:gamepad-capability-vid-value").Text; got != "1006" {
@@ -470,6 +705,415 @@ func TestGamepadRendersGridBeforeFirmware(t *testing.T) {
 	app.WaitFor("text:1.05", time.Second)
 	if got := app.Find("id:gamepad-capability-firmware-status-value").Text; got != "Yes" {
 		t.Fatalf("firmware status after load = %q, want Yes", got)
+	}
+}
+
+func connectedFakeService() *fakeDeviceService {
+	return &fakeDeviceService{devices: []services.Device{
+		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+	}}
+}
+
+func openControllerConfiguration(t *testing.T, app *nsgotest.App) {
+	t.Helper()
+	app.WaitFor("text:KeyLinker Pad", time.Second)
+	app.Press("label:Connect to KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-configure")
+	app.WaitFor("id:controller-config-screen", time.Second)
+}
+
+func TestConfigurationEditorsRender(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openControllerConfiguration(t, app)
+
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Press("id:config-triggers-trigger")
+	app.WaitFor("id:config-triggers-editor", time.Second)
+	app.Press("id:config-vibration-trigger")
+	app.WaitFor("id:config-vibration-editor", time.Second)
+	app.Press("id:config-turbo-trigger")
+	app.WaitFor("id:config-turbo-editor", time.Second)
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Find("id:config-footer")
+}
+
+func TestButtonRemapSavesOnlyButtons(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Press("id:config-source-0")
+	app.WaitFor("text:Output for A", time.Second)
+	if app.Exists("text:Keyboard") {
+		t.Fatal("the button palette still offers keyboard outputs")
+	}
+	if app.Exists("id:config-button-key-gamepad-18") || app.Exists("id:config-button-key-gamepad-19") {
+		t.Fatal("the button palette still offers joystick axes as outputs")
+	}
+	app.Press("id:config-button-key-gamepad-2")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 {
+		t.Fatalf("applied configs = %d, want 1", len(applied))
+	}
+	if applied[0].Buttons == nil || applied[0].Buttons.Pairs[0].Output != services.KeyB {
+		t.Fatalf("saved output = %#v, want B", applied[0].Buttons)
+	}
+	if applied[0].Sticks != nil || applied[0].Motors != nil || applied[0].Macros != nil {
+		t.Fatal("button save wrote unrelated sections")
+	}
+}
+
+func TestConfigurationResetDiscardsChanges(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Press("id:config-source-0")
+	app.WaitFor("text:Output for A", time.Second)
+	app.Press("id:config-button-key-gamepad-2")
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-reset")
+	app.WaitForGone("text:Unsaved changes", time.Second)
+	if app.Exists("text:Saved") {
+		t.Fatal("reset saved the discarded change")
+	}
+}
+
+func TestConfigurationSectionsSaveOnlyTheirSection(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-swap-sticks")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	app.Press("id:config-triggers-trigger")
+	app.WaitFor("id:config-triggers-editor", time.Second)
+	app.Press("id:config-swap-triggers")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	app.Press("id:config-vibration-trigger")
+	app.WaitFor("id:config-vibration-editor", time.Second)
+	finger := app.Touch("id:config-vibration-left-thumb", core.Point{X: 5, Y: 5})
+	finger.Move(core.Point{X: 25, Y: 5})
+	finger.Lift()
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	app.Press("id:config-turbo-trigger")
+	app.WaitFor("id:config-turbo-editor", time.Second)
+	app.Press("id:config-turbo-key-1")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+	app.Press("id:config-light-preset-Green")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 5 {
+		t.Fatalf("applied configs = %d, want 5", len(applied))
+	}
+	if applied[0].Sticks == nil || !applied[0].Sticks.Swap {
+		t.Fatalf("stick save = %#v, want swap", applied[0].Sticks)
+	}
+	if applied[1].Triggers == nil || !applied[1].Triggers.Swap {
+		t.Fatalf("trigger save = %#v, want swap", applied[1].Triggers)
+	}
+	if applied[2].Motors == nil {
+		t.Fatal("vibration save did not include motors")
+	}
+	if applied[3].Turbo == nil || turboMode(applied[3].Turbo.Keys, services.KeyA) != services.TurboAutomatic {
+		t.Fatalf("turbo save = %#v, want automatic A", applied[3].Turbo)
+	}
+	if len(applied[4].Lights) != 2 || applied[4].Lights[0].G != 210 {
+		t.Fatalf("light save = %#v, want the green preset", applied[4].Lights)
+	}
+	for i, cfg := range applied {
+		sections := 0
+		if cfg.Buttons != nil {
+			sections++
+		}
+		if cfg.Sticks != nil {
+			sections++
+		}
+		if cfg.Triggers != nil {
+			sections++
+		}
+		if cfg.Motors != nil {
+			sections++
+		}
+		if cfg.Turbo != nil {
+			sections++
+		}
+		if len(cfg.Lights) > 0 {
+			sections++
+		}
+		if len(cfg.Macros) > 0 {
+			sections++
+		}
+		if sections != 1 {
+			t.Fatalf("save %d wrote %d sections", i, sections)
+		}
+	}
+}
+
+func TestStickTrackingShowsLivePosition(t *testing.T) {
+	app := startAppWith(t, connectedFakeService(), "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	app.SetGamepadAxis(0, gamepad.AxisLeftX, 0.75)
+	app.SetGamepadAxis(0, gamepad.AxisLeftY, -0.5)
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+
+	value := app.Find("id:config-stick-left-live-value").Text
+	if !strings.Contains(value, "+0.75") || !strings.Contains(value, "-0.50") {
+		t.Fatalf("left stick coordinates = %q, want X +0.75 and Y -0.50", value)
+	}
+	app.Find("id:config-stick-left-tracker")
+}
+
+func TestControllerPreviewUsesXboxFamily(t *testing.T) {
+	app := startAppWith(t, connectedFakeService(), "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	app.SetGamepadInfo(0, gamepad.FamilyXbox, 0x045e, 0x02fd, true)
+	openGamepadScreen(t, app)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+
+	if got := app.Find("id:controller-preview-layout").Text; got != "Xbox layout" {
+		t.Fatalf("layout = %q, want Xbox layout", got)
+	}
+	if app.Exists("id:controller-preview-gyro") {
+		t.Fatal("gyroscope rows are visible for an Xbox controller")
+	}
+	app.SetGamepadButton(0, gamepad.ButtonSouth, 1)
+	app.SetGamepadAxis(0, gamepad.AxisLeftX, -0.75)
+	app.Advance(16 * time.Millisecond)
+	if got := app.Find("id:controller-preview").Props.Label; !strings.Contains(got, "A") {
+		t.Fatalf("summary = %q, want pressed A", got)
+	}
+	if got := app.Find("id:controller-preview-left-stick-value").Text; !strings.Contains(got, "-24575") {
+		t.Fatalf("left stick = %q, want -24575", got)
+	}
+	app.Find("id:controller-preview")
+}
+
+func TestControllerPreviewUsesBluetoothNameForLayout(t *testing.T) {
+	service := connectedFakeService()
+	service.devices[0].Identifier = "Pro Controller"
+
+	app := startAppWith(t, service, "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.WaitFor("text:Pro Controller", time.Second)
+	app.Press("label:Connect to Pro Controller")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:controller-preview", time.Second)
+
+	// Windows reports every XInput device as Xbox, even when the connected BLE
+	// controller is a Switch Pro. The Bluetooth name must win.
+	app.ConnectGamepad(0, "XInput Controller 1")
+	app.SetGamepadInfo(0, gamepad.FamilyXbox, 0, 0, true)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+
+	if got := app.Find("id:controller-preview-layout").Text; got != "Nintendo layout" {
+		t.Fatalf("layout = %q, want Nintendo layout from the Bluetooth name", got)
+	}
+}
+
+func TestControllerPreviewResumesAfterLeavingGamepadSection(t *testing.T) {
+	app := startAppWith(t, connectedFakeService(), "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	app.SetGamepadInfo(0, gamepad.FamilyXbox, 0x045e, 0x02fd, true)
+	openGamepadScreen(t, app)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("id:gamepad-information-back")
+	app.WaitFor("id:controller-preview", time.Second)
+
+	app.SetGamepadButton(0, gamepad.ButtonSouth, 1)
+	app.Advance(16 * time.Millisecond)
+	if got := app.Find("id:controller-preview").Props.Label; !strings.Contains(got, "A") {
+		t.Fatalf("summary after returning = %q, want pressed A", got)
+	}
+}
+
+func TestControllerPreviewUsesNintendoFamily(t *testing.T) {
+	app := startAppWith(t, connectedFakeService(), "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	app.SetGamepadInfo(0, gamepad.FamilyNintendo, 0x057e, 0x2009, true)
+	openGamepadScreen(t, app)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+
+	if got := app.Find("id:controller-preview-layout").Text; got != "Nintendo layout" {
+		t.Fatalf("layout = %q, want Nintendo layout", got)
+	}
+	app.WaitFor("id:controller-gyro-toggle", time.Second)
+	if app.Exists("id:controller-preview-gyro") {
+		t.Fatal("gyroscope details are expanded by default")
+	}
+	app.Press("id:controller-gyro-toggle")
+	app.WaitFor("id:controller-preview-gyro", time.Second)
+	for _, axis := range []string{"x", "y", "z"} {
+		app.Find("id:controller-gyro-" + axis + "-value")
+	}
+	app.SetGamepadButton(0, gamepad.ButtonSouth, 1)
+	app.Advance(16 * time.Millisecond)
+	if got := app.Find("id:controller-preview").Props.Label; !strings.Contains(got, "B") {
+		t.Fatalf("summary = %q, want pressed B", got)
+	}
+}
+
+func TestControllerPreviewFallsBackToKeyLinkerVIDPID(t *testing.T) {
+	service := connectedFakeService()
+	caps := defaultControllerCapabilities()
+	caps.VID = "057e"
+	caps.PID = "2009"
+	service.protocolCaps = caps
+
+	app := startAppWith(t, service, "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	openGamepadScreen(t, app)
+	app.Advance(16 * time.Millisecond)
+
+	if got := app.Find("id:controller-preview-layout").Text; got != "Nintendo layout" {
+		t.Fatalf("layout = %q, want Nintendo layout from KeyLinker VID/PID", got)
+	}
+	if got := app.Find("id:controller-preview").Props.Label; got != "Waiting for controller input" {
+		t.Fatalf("summary = %q, want waiting", got)
+	}
+}
+
+func openGamepadScreen(t *testing.T, app *nsgotest.App) {
+	t.Helper()
+	app.WaitFor("text:KeyLinker Pad", time.Second)
+	app.Press("label:Connect to KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:controller-preview", time.Second)
+}
+
+func TestConfigurationSliderDragContinues(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-vibration-trigger")
+	app.WaitFor("id:config-vibration-editor", time.Second)
+	app.Drag("id:config-vibration-left-thumb", core.Point{X: 40}, core.Point{X: 51})
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || applied[0].Motors == nil {
+		t.Fatalf("applied config = %#v, want motors", applied)
+	}
+	if applied[0].Motors.Left <= 200 {
+		t.Fatalf("dragged vibration = %d, want a value from the whole drag above 200", applied[0].Motors.Left)
+	}
+}
+
+func TestMacroEditorAddsStepAndSaves(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-step-1-key-2")
+	app.Press("id:config-macro-add-step")
+	app.WaitFor("id:config-macro-step-2", time.Second)
+	app.Press("id:config-macro-step-2-up")
+	app.Press("id:config-macro-step-2-key-3")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v, want one macro", applied)
+	}
+	macro := applied[0].Macros[0]
+	if macro.Slot != 0 || len(macro.Steps) != 3 {
+		t.Fatalf("saved macro = slot %d, %d steps; want slot 0, 3 steps", macro.Slot, len(macro.Steps))
+	}
+	if macro.Steps[2].Duration != 25*time.Millisecond {
+		t.Fatalf("new step duration = %s, want 25ms", macro.Steps[2].Duration)
+	}
+	if macro.Steps[2].Pause != 20*time.Millisecond {
+		t.Fatalf("new step pause = %s, want its 20ms release", macro.Steps[2].Pause)
+	}
+	if macro.Loop != 0 {
+		t.Fatalf("saved macro loop = %s, want one-shot", macro.Loop)
+	}
+}
+
+func TestMacroSaveFiltersTrailingEmptySteps(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-add-step")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v", applied)
+	}
+	if got := len(applied[0].Macros[0].Steps); got != 2 {
+		t.Fatalf("saved steps = %d, want the two button frames", got)
 	}
 }
 
@@ -488,8 +1132,9 @@ func TestSettingsButtonOpensScreen(t *testing.T) {
 	}
 	app.Find("id:settings-language")
 	app.Find("id:settings-theme")
-	app.Press("id:settings-back")
+	app.Press("id:gamepad-trigger")
 	app.WaitForGone("id:settings-screen", time.Second)
+	app.WaitFor("id:gamepad-screen", time.Second)
 }
 
 func TestLanguageSwitchUpdatesApp(t *testing.T) {
@@ -538,7 +1183,7 @@ func TestThemeSwitchChangesAppearance(t *testing.T) {
 	}
 }
 
-func TestAccountButtonOpensPanel(t *testing.T) {
+func TestAccountButtonOpensScreen(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
 		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
 	}}
@@ -546,7 +1191,25 @@ func TestAccountButtonOpensPanel(t *testing.T) {
 	app := startApp(t, service, "en")
 	app.WaitFor("id:devices-panel", time.Second)
 	app.Press("id:account-trigger")
-	app.WaitFor("id:account-panel", time.Second)
+	app.WaitFor("id:account-screen", time.Second)
+	app.Find("id:account-title")
+	app.Find("id:account-email")
+	app.Find("id:account-password")
+	app.Find("id:account-sign-in")
+	app.Find("id:account-create")
+}
+
+func TestAccountCreateFormShowsConfirmation(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	app.WaitFor("id:devices-panel", time.Second)
+	app.Press("id:account-trigger")
+	app.WaitFor("id:account-screen", time.Second)
+
+	app.Press("id:account-create")
+	app.WaitFor("id:account-confirm-password", time.Second)
+	app.Find("id:account-password")
+	app.Press("id:account-back-to-sign-in")
+	app.WaitFor("id:account-email", time.Second)
 }
 
 func TestScanIconSpinsWhileScanning(t *testing.T) {
@@ -638,6 +1301,29 @@ func TestDevicesPanelRejectsDeviceWithoutProtocol(t *testing.T) {
 	}
 }
 
+func TestDevicesPanelUpdatesCompatibilityAfterRescan(t *testing.T) {
+	service := &fakeDeviceService{devices: []services.Device{
+		{Identifier: "Late Pad", Address: "late", RSSI: -42},
+	}}
+
+	app := startApp(t, service, "en")
+	app.WaitFor("text:Late Pad", time.Second)
+	app.Find("text:Not compatible")
+
+	// The controller advertises its configuration service later; a rescan
+	// delivers the updated protocol snapshot.
+	service.mu.Lock()
+	service.devices[0].Protocol = services.ProtocolKeyLinker
+	snapshot := append([]services.Device(nil), service.devices...)
+	onChanged := service.onDevicesChanged
+	service.mu.Unlock()
+	if onChanged == nil {
+		t.Fatal("device service has no change callback")
+	}
+	onChanged(snapshot)
+	app.WaitFor("text:Compatible", time.Second)
+}
+
 func TestDevicesPanelConnectsSupportedDevice(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
 		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
@@ -656,8 +1342,8 @@ func TestDevicesPanelConnectsSupportedDevice(t *testing.T) {
 		t.Fatalf("connected detail = %q, want the device name", detail)
 	}
 
-	app.Press("id:connection-back")
-	app.WaitFor("id:home-connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:controller-preview", time.Second)
 
 	app.Press("id:devices-trigger")
 	app.WaitFor("id:connected", time.Second)
@@ -700,19 +1386,19 @@ func TestDevicesPanelShowsScanFailure(t *testing.T) {
 	}
 }
 
-func TestHomeShowsGamepadOffWithoutController(t *testing.T) {
+func TestGamepadShowsGamepadOffWithoutController(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
 		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
 	}}
 
 	app := startApp(t, service, "en")
 	app.WaitFor("id:devices-panel", time.Second)
-	app.Press("id:connection-back")
+	app.Press("id:gamepad-trigger")
 	app.WaitForGone("id:devices-panel", time.Second)
 
 	app.WaitFor("id:home-gamepad-off", time.Second)
 	if title := app.Find("id:home-disconnected-title").Text; title != "No controller connected" {
-		t.Fatalf("home title = %q, want the no-controller title", title)
+		t.Fatalf("gamepad title = %q, want the no-controller title", title)
 	}
 	if app.Exists("id:home-bluetooth-off") {
 		t.Fatal("the Bluetooth state showed while Bluetooth was on")
@@ -722,24 +1408,24 @@ func TestHomeShowsGamepadOffWithoutController(t *testing.T) {
 	app.WaitFor("id:devices-panel", time.Second)
 }
 
-func TestHomeShowsBluetoothOffState(t *testing.T) {
+func TestGamepadShowsBluetoothOffState(t *testing.T) {
 	service := &fakeDeviceService{scanErr: services.ErrBluetoothDisabled}
 
 	app := startApp(t, service, "en")
 	app.WaitFor("id:connect-notice-title", time.Second)
-	app.Press("id:connection-back")
+	app.Press("id:gamepad-trigger")
 	app.WaitForGone("id:devices-panel", time.Second)
 
 	app.WaitFor("id:home-bluetooth-off", time.Second)
 	app.Find("id:home-bluetooth-off-icon")
 	if title := app.Find("id:home-bluetooth-off-title").Text; !strings.Contains(strings.ToLower(title), "bluetooth") {
-		t.Fatalf("Bluetooth home title = %q, want Bluetooth", title)
+		t.Fatalf("Bluetooth gamepad title = %q, want Bluetooth", title)
 	}
 	if body := app.Find("id:home-bluetooth-off-body").Text; !strings.Contains(strings.ToLower(body), "turn on") {
-		t.Fatalf("Bluetooth home body = %q, want the turn-on hint", body)
+		t.Fatalf("Bluetooth gamepad body = %q, want the turn-on hint", body)
 	}
 	if app.Exists("id:home-disconnected") {
-		t.Fatal("the gamepad state showed while Bluetooth was off")
+		t.Fatal("the controller state showed while Bluetooth was off")
 	}
 }
 
@@ -775,10 +1461,6 @@ func TestScreenshots(t *testing.T) {
 	app.WaitFor("id:connection-screen", time.Second)
 	app.Screenshot("en/connection")
 
-	app.Press("id:connection-back")
-	app.WaitForGone("id:connection-screen", time.Second)
-	app.Screenshot("en/home")
-
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:gamepad-screen", time.Second)
 	app.Screenshot("en/gamepad")
@@ -789,9 +1471,12 @@ func TestScreenshots(t *testing.T) {
 	app.WaitFor("id:connected", time.Second)
 	app.Screenshot("en/connection-connected")
 
-	app.Press("id:connection-back")
-	app.WaitFor("id:home-connected", time.Second)
-	app.Screenshot("en/connected-home")
+	app.Press("id:account-trigger")
+	app.WaitFor("id:account-screen", time.Second)
+	app.Screenshot("en/account")
+	app.Press("id:account-create")
+	app.WaitFor("id:account-confirm-password", time.Second)
+	app.Screenshot("en/account-create")
 
 	app.Press("id:settings-trigger")
 	app.WaitFor("id:settings-screen", time.Second)
@@ -844,7 +1529,7 @@ func TestScreenshotNarrow(t *testing.T) {
 	app.Screenshot("en/connection-narrow")
 }
 
-// TestScreenshotGamepadConnected saves the feature grid wide and narrow.
+// TestScreenshotGamepadConnected saves the options screen and characteristics wide and narrow.
 func TestScreenshotGamepadConnected(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
 		{Identifier: "Gamepad2", Address: "AA:BB:CC:DD:EE:FF", RSSI: -55, Protocol: services.ProtocolKeyLinker},
@@ -856,22 +1541,95 @@ func TestScreenshotGamepadConnected(t *testing.T) {
 	app.WaitFor("id:connected", time.Second)
 
 	app.Press("id:gamepad-trigger")
-	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.WaitFor("id:gamepad-options", time.Second)
 	app.Screenshot("en/gamepad-connected")
 
-	app.Press("id:home-manage")
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Type("id:gamepad-info-brand", "Machenike")
+	app.Type("id:gamepad-info-model", "G6")
+	app.Press("id:gamepad-info-save")
+	app.WaitFor("id:gamepad-info-edit", time.Second)
+	app.Screenshot("en/gamepad-information")
+	app.Press("id:gamepad-info-characteristics")
+	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Screenshot("en/gamepad-info")
+	app.Press("id:gamepad-info-back")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("id:gamepad-information-back")
+	app.WaitFor("id:gamepad-options", time.Second)
+
+	app.Press("id:gamepad-configure")
 	app.WaitFor("id:controller-config-screen", time.Second)
 	app.Screenshot("en/gamepad-configuration")
-	app.Press("id:sidebar-gopad")
-	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.Press("id:controller-config-back")
+	app.WaitFor("id:gamepad-options", time.Second)
 
 	app.Resize(700, 760)
-	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.WaitFor("id:gamepad-options", time.Second)
 	app.Screenshot("en/gamepad-connected-medium")
 
 	app.Resize(390, 844)
-	app.WaitFor("id:gamepad-capabilities", time.Second)
+	app.WaitFor("id:gamepad-options", time.Second)
 	app.Screenshot("en/gamepad-connected-narrow")
+}
+
+// TestScreenshotGamepadNintendo saves the Nintendo preview with gyroscope rows.
+func TestScreenshotGamepadNintendo(t *testing.T) {
+	service := connectedFakeService()
+	service.devices[0].Identifier = "Pro Controller"
+	caps := defaultControllerCapabilities()
+	caps.VID = "057e"
+	caps.PID = "2009"
+	service.protocolCaps = caps
+
+	app := startApp(t, service, "en")
+	app.WaitFor("text:Pro Controller", time.Second)
+	app.Press("label:Connect to Pro Controller")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:controller-gyro-toggle", time.Second)
+	app.Press("id:controller-gyro-toggle")
+	app.WaitFor("id:controller-preview-gyro", time.Second)
+	app.Screenshot("en/gamepad-nintendo")
+}
+
+// TestScreenshotConfigurationEditors saves each controller editor for visual review.
+func TestScreenshotConfigurationEditors(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Screenshot("en/config-sticks")
+
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Press("id:config-source-0")
+	app.WaitFor("text:Output for A", time.Second)
+	app.Screenshot("en/config-buttons")
+
+	app.Press("id:config-triggers-trigger")
+	app.WaitFor("id:config-triggers-editor", time.Second)
+	app.Screenshot("en/config-triggers")
+
+	app.Press("id:config-vibration-trigger")
+	app.WaitFor("id:config-vibration-editor", time.Second)
+	app.Screenshot("en/config-vibration")
+
+	app.Press("id:config-turbo-trigger")
+	app.WaitFor("id:config-turbo-editor", time.Second)
+	app.Screenshot("en/config-turbo")
+
+	app.Press("id:config-lights-trigger")
+	app.WaitFor("id:config-lights-editor", time.Second)
+	app.Screenshot("en/config-lights")
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Screenshot("en/config-macros")
+
+	app.Resize(390, 844)
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Screenshot("en/config-macros-narrow")
 }
 
 // TestScreenshotBluetoothOff saves the connection screen with Bluetooth off.
@@ -885,16 +1643,4 @@ func TestScreenshotBluetoothOff(t *testing.T) {
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:home-bluetooth-off", time.Second)
 	app.Screenshot("en/gamepad-bluetooth-off")
-}
-
-// TestScreenshotHomeBluetoothOff saves the dashboard with Bluetooth disabled.
-func TestScreenshotHomeBluetoothOff(t *testing.T) {
-	service := &fakeDeviceService{scanErr: services.ErrBluetoothDisabled}
-
-	app := startApp(t, service, "en")
-	app.WaitFor("id:connect-notice-title", time.Second)
-	app.Press("id:connection-back")
-	app.WaitForGone("id:connection-screen", time.Second)
-	app.WaitFor("id:home-bluetooth-off", time.Second)
-	app.Screenshot("en/home-bluetooth-off")
 }

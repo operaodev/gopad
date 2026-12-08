@@ -26,11 +26,9 @@ func (m *appModel) settingsButton() core.Node {
 }
 
 func (m *appModel) settingsScreen() core.Node {
-	return core.Scroll{TestID: "settings-screen", Class: "min-h-0 flex-1", Children: []core.Node{
-		core.View{Class: "mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-6", Children: []core.Node{
+	return core.Scroll{TestID: "settings-screen", Class: scrollFillClass, Children: []core.Node{
+		core.View{Class: pageContentClass, Children: []core.Node{
 			m.pageHeader(pageHeader{
-				backTestID:  "settings-back",
-				back:        m.showDashboard,
 				titleTestID: "settings-title",
 				title:       func() string { return locales.SettingsScreenTitle(m.cx) },
 				subtitle:    func() string { return locales.SettingsScreenSubtitle(m.cx) },
@@ -38,7 +36,7 @@ func (m *appModel) settingsScreen() core.Node {
 			core.View{Class: cardClass, Children: []core.Node{
 				core.View{Class: cardHeaderClass, Children: []core.Node{
 					core.Text{
-						Class:       "text-sm font-semibold text-[#1b2838] dark:text-[#c6d4df]",
+						Class:       cardTitleClass,
 						ContentFunc: func() string { return locales.AvailableSettings(m.cx) },
 					},
 				}},
@@ -62,8 +60,8 @@ func (m *appModel) settingsScreen() core.Node {
 }
 
 func (m *appModel) languageScreen() core.Node {
-	return core.Scroll{TestID: "language-screen", Class: "min-h-0 flex-1", Children: []core.Node{
-		core.View{Class: "mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-6", Children: []core.Node{
+	return core.Scroll{TestID: "language-screen", Class: scrollFillClass, Children: []core.Node{
+		core.View{Class: pageContentClass, Children: []core.Node{
 			m.pageHeader(pageHeader{
 				backTestID:  "language-back",
 				back:        m.showSettings,
@@ -79,8 +77,8 @@ func (m *appModel) languageScreen() core.Node {
 }
 
 func (m *appModel) themeScreen() core.Node {
-	return core.Scroll{TestID: "theme-screen", Class: "min-h-0 flex-1", Children: []core.Node{
-		core.View{Class: "mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-6", Children: []core.Node{
+	return core.Scroll{TestID: "theme-screen", Class: scrollFillClass, Children: []core.Node{
+		core.View{Class: pageContentClass, Children: []core.Node{
 			m.pageHeader(pageHeader{
 				backTestID:  "theme-back",
 				back:        m.showSettings,
@@ -104,26 +102,28 @@ type pageHeader struct {
 }
 
 func (m *appModel) pageHeader(h pageHeader) core.Node {
-	return core.View{Class: "flex items-center gap-3", Children: []core.Node{
-		base.Button{
+	children := make([]core.Node, 0, 2)
+	if h.back != nil {
+		children = append(children, base.Button{
 			TestID:    h.backTestID,
-			Class:     "flex size-9 shrink-0 items-center justify-center rounded border border-[#cfd8e3] dark:border-[#2a475e] text-[#5c6a76] dark:text-[#8f98a0] hover:bg-[#e4ebf2] dark:hover:bg-[#2a475e] hover:text-[#1b2838] dark:hover:text-[#c6d4df]",
+			Class:     pageBackButtonClass,
 			LabelFunc: func() string { return locales.Back(m.cx) },
 			OnPress:   func(core.PressEvent) { h.back() },
 			Children:  []core.Node{core.Icon{Class: "size-4", SVG: lucide.ArrowLeft()}},
+		})
+	}
+	children = append(children, core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
+		core.Text{
+			TestID:      h.titleTestID,
+			Class:       pageTitleClass,
+			ContentFunc: h.title,
 		},
-		core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-			core.Text{
-				TestID:      h.titleTestID,
-				Class:       "text-xl font-semibold tracking-tight text-[#1b2838] dark:text-[#c6d4df]",
-				ContentFunc: h.title,
-			},
-			core.Text{
-				Class:       "text-sm text-[#5c6a76] dark:text-[#8f98a0]",
-				ContentFunc: h.subtitle,
-			},
-		}},
-	}}
+		core.Text{
+			Class:       pageSubtitleClass,
+			ContentFunc: h.subtitle,
+		},
+	}})
+	return core.View{Class: "flex items-center gap-3", Children: children}
 }
 
 type settingsItem struct {
@@ -137,16 +137,16 @@ type settingsItem struct {
 func (m *appModel) settingsRow(item settingsItem) core.Node {
 	return base.Button{
 		TestID:    item.testID,
-		Class:     "flex w-full items-center gap-3 border-b border-[#cfd8e3] dark:border-[#2a475e] px-4 py-3 text-left hover:bg-[#e4ebf2] dark:hover:bg-[#2a475e]",
+		Class:     listRowClass,
 		LabelFunc: item.title,
 		OnPress:   func(core.PressEvent) { item.press() },
 		Children: []core.Node{
-			core.Icon{Class: "size-5 shrink-0 text-[#5c6a76] dark:text-[#8f98a0]", SVG: item.icon()},
+			core.Icon{Class: "size-5 shrink-0 " + textMutedClass, SVG: item.icon()},
 			core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-				core.Text{Class: "text-sm text-[#1b2838] dark:text-[#c6d4df]", ContentFunc: item.title},
-				core.Text{Class: "text-xs text-[#5c6a76] dark:text-[#8f98a0]", ContentFunc: item.detail},
+				core.Text{Class: bodyTextClass, ContentFunc: item.title},
+				core.Text{Class: smallMutedClass, ContentFunc: item.detail},
 			}},
-			core.Icon{Class: "size-4 shrink-0 text-[#5c6a76] dark:text-[#8f98a0]", SVG: lucide.ChevronRight()},
+			core.Icon{Class: "size-4 shrink-0 " + textMutedClass, SVG: lucide.ChevronRight()},
 		},
 	}
 }
@@ -194,7 +194,7 @@ func (m *appModel) optionRow(testID string, label func() string, selected func()
 		TestID:   testID,
 		Role:     core.RoleRadio,
 		Selected: selected,
-		Class:    "flex w-full items-center justify-between border-b border-[#cfd8e3] dark:border-[#2a475e] px-4 py-3 text-left hover:bg-[#e4ebf2] dark:hover:bg-[#2a475e]",
+		Class:    optionRowClass,
 		StyleFunc: func() core.Style {
 			if selected() {
 				return m.activeSurfaceStyle()
@@ -204,12 +204,12 @@ func (m *appModel) optionRow(testID string, label func() string, selected func()
 		LabelFunc: label,
 		OnPress:   func(core.PressEvent) { press() },
 		Children: []core.Node{
-			core.Text{Class: "text-sm text-[#1b2838] dark:text-[#c6d4df]", ContentFunc: label},
+			core.Text{Class: bodyTextClass, ContentFunc: label},
 			core.View{ClassFunc: func() string {
 				if selected() {
-					return "size-3.5 rounded-sm border-2 border-[#1a9fff] dark:border-[#66c0f4] bg-[#1a9fff] dark:bg-[#66c0f4]"
+					return selectedDotClass
 				}
-				return "size-3.5 rounded-sm border border-[#8f98a0]"
+				return unselectedDotClass
 			}},
 		},
 	}

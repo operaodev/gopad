@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
@@ -14,21 +15,23 @@ import (
 // connected gamepad while a controller is active and the crossed-out one
 // otherwise.
 func (m *appModel) gamepadButton() core.Node {
-	return m.sidebarItem(
+	return m.sidebarItemHighlight(
 		"gamepad-trigger",
 		m.gamepadIcon,
 		func() string { return locales.GamepadSection(m.cx) },
 		"sidebar-gamepad-label",
-		func() bool { return m.screen.Get() == screenGamepad },
+		func() bool {
+			return m.screen.Get() == screenGamepad ||
+				m.screen.Get() == screenGamepadInformation ||
+				m.screen.Get() == screenGamepadInfo
+		},
+		func() bool { return hasDevice(m.connected.Get()) || hasDevice(m.connecting.Get()) },
 		m.openGamepad,
 	)
 }
 
 func (m *appModel) gamepadIcon() *core.SVG {
-	if hasDevice(m.connected.Get()) || hasDevice(m.connecting.Get()) {
-		return lucide.Gamepad2()
-	}
-	return gamepadOffIcon()
+	return appGamepadIcon()
 }
 
 // gamepadScreen shows the controller's state. With no controller it fills the
@@ -38,17 +41,15 @@ func (m *appModel) gamepadScreen() core.Node {
 	return core.Show{
 		When: func() bool { return hasDevice(m.connected.Get()) },
 		Then: func(*core.Scope) core.Node {
-			return core.Scroll{TestID: "gamepad-screen", Class: "min-h-0 flex-1", Children: []core.Node{
-				core.View{Class: "mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 md:px-6", Children: []core.Node{
+			return core.Scroll{TestID: "gamepad-screen", Class: scrollFillClass, Children: []core.Node{
+				core.View{Class: pageContentWideClass, Children: []core.Node{
 					m.pageHeader(pageHeader{
-						backTestID:  "gamepad-back",
-						back:        m.showDashboard,
 						titleTestID: "gamepad-title",
 						title:       func() string { return locales.GamepadSection(m.cx) },
 						subtitle:    func() string { return locales.GamepadSubtitle(m.cx) },
 					}),
-					m.connectedHero(),
-					m.capabilitiesGrid(),
+					m.controllerPreviewCard(),
+					m.gamepadOptionsCard(),
 				}},
 			}}
 		},
@@ -62,7 +63,209 @@ func (m *appModel) gamepadScreen() core.Node {
 	}
 }
 
-func (m *appModel) capabilitiesGrid() core.Node {
+func (m *appModel) gamepadOptionsCard() core.Node {
+	return core.View{TestID: "gamepad-options", Class: cardClass, Children: []core.Node{
+		core.View{Class: cardHeaderClass, Children: []core.Node{
+			core.Text{Class: cardTitleClass, ContentFunc: func() string { return locales.GamepadOptionsTitle(m.cx) }},
+		}},
+		m.gamepadOptionRow("gamepad-configure", lucide.SlidersHorizontal(), locales.GamepadConfigure(m.cx), locales.GamepadConfigureDetail(m.cx), false, false, m.openControllerConfiguration),
+		m.gamepadOptionRow("gamepad-information", lucide.Info(), locales.GamepadInformation(m.cx), locales.GamepadInformationDetail(m.cx), false, false, m.openGamepadInformation),
+		m.gamepadOptionRow("gamepad-disconnect", lucide.Power(), locales.GamepadDisconnect(m.cx), locales.GamepadDisconnectDetail(m.cx), true, true, m.disconnectDevice),
+	}}
+}
+
+func (m *appModel) gamepadOptionRow(testID string, icon *core.SVG, title, detail string, danger, last bool, press func()) core.Node {
+	class := listRowClass
+	titleClass := bodyTextClass
+	detailClass := smallMutedClass
+	iconClass := "size-5 shrink-0 " + textMutedClass
+	var trailing core.Node = core.Icon{Class: "size-4 shrink-0 " + textMutedClass, SVG: lucide.ChevronRight()}
+	if danger {
+		titleClass = "text-sm font-medium " + textDangerClass
+		detailClass = "text-xs " + textDangerClass
+		iconClass = "size-5 shrink-0 " + textDangerClass
+		trailing = core.View{Class: "size-4 shrink-0"}
+	}
+	if last {
+		class += " border-b-0"
+	}
+	return base.Button{
+		TestID: testID,
+		Class:  class,
+		Label:  title,
+		OnPress: func(core.PressEvent) {
+			press()
+		},
+		Children: []core.Node{
+			core.Icon{Class: iconClass, SVG: icon},
+			core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
+				core.Text{Class: titleClass, ContentFunc: func() string { return title }},
+				core.Text{Class: detailClass, ContentFunc: func() string { return detail }},
+			}},
+			trailing,
+		},
+	}
+}
+
+// gamepadInformationScreen edits the brand and model remembered for the
+// controller and opens its manual. With no controller it shows the shared
+// empty state.
+func (m *appModel) gamepadInformationScreen() core.Node {
+	return core.Show{
+		When: func() bool { return hasDevice(m.connected.Get()) },
+		Then: func(*core.Scope) core.Node {
+			return core.Scroll{TestID: "gamepad-information-screen", Class: scrollFillClass, Children: []core.Node{
+				core.View{Class: pageContentWideClass, Children: []core.Node{
+					m.pageHeader(pageHeader{
+						backTestID:  "gamepad-information-back",
+						back:        m.openGamepad,
+						titleTestID: "gamepad-information-title",
+						title:       func() string { return locales.GamepadInformationTitle(m.cx) },
+						subtitle:    func() string { return locales.GamepadInformationSubtitle(m.cx) },
+					}),
+					core.View{TestID: "gamepad-information-card", Class: cardClass, Children: []core.Node{
+						core.View{Class: cardHeaderClass, Children: []core.Node{
+							core.Text{Class: cardTitleClass, ContentFunc: func() string { return locales.GamepadInformationHeader(m.cx) }},
+						}},
+						core.View{Class: "flex flex-col gap-4 p-4", Children: []core.Node{
+							core.View{Class: "flex flex-col gap-1", Children: []core.Node{
+								core.Text{Class: inputLabelClass, ContentFunc: func() string { return locales.GamepadBluetoothAddress(m.cx) }},
+								base.Input{
+									TestID:   "gamepad-info-address",
+									Class:    readonlyInputClass,
+									Value:    func() string { return m.connected.Get().Address },
+									Readonly: true,
+								},
+							}},
+							core.Dynamic(func(*core.Scope) core.Node {
+								editing := m.gamepadEditing.Get()
+								return core.View{Class: "flex flex-col gap-4", Children: []core.Node{
+									m.gamepadInformationField(
+										"gamepad-info-brand",
+										locales.GamepadBrand(m.cx),
+										locales.GamepadBrandPlaceholder(m.cx),
+										m.gamepadBrand,
+										!editing,
+									),
+									m.gamepadInformationField(
+										"gamepad-info-model",
+										locales.GamepadModel(m.cx),
+										locales.GamepadModelPlaceholder(m.cx),
+										m.gamepadModel,
+										!editing,
+									),
+									core.View{Class: "flex justify-end", Children: []core.Node{
+										core.Show{
+											When: func() bool { return !m.gamepadEditing.Get() },
+											Then: func(*core.Scope) core.Node {
+												return m.secondaryButton("gamepad-info-edit", func() string { return locales.GamepadEdit(m.cx) }, m.editGamepadInformation, false)
+											},
+											Else: func(*core.Scope) core.Node {
+												return m.primaryButton("gamepad-info-save", func() string { return locales.GamepadSave(m.cx) }, m.saveGamepadInformation)
+											},
+										},
+									}},
+									core.Show{
+										When: func() bool { return m.gamepadInfoStatusText() != "" },
+										Then: func(*core.Scope) core.Node {
+											return core.Text{
+												TestID: "gamepad-info-status",
+												ClassFunc: func() string {
+													switch m.gamepadInfoStatus.Get() {
+													case gamepadInfoMissingFields, gamepadInfoSaveFailed, gamepadInfoLoadFailed:
+														return "text-sm " + textDangerClass
+													default:
+														return "text-sm " + textMutedClass
+													}
+												},
+												ContentFunc: m.gamepadInfoStatusText,
+											}
+										},
+									},
+								}}
+							}),
+						}},
+					}},
+					core.View{TestID: "gamepad-information-options", Class: cardClass, Children: []core.Node{
+						m.gamepadOptionRow("gamepad-info-characteristics", lucide.ListChecks(), locales.GamepadViewInfo(m.cx), locales.GamepadViewInfoDetail(m.cx), false, false, m.openGamepadInfo),
+						m.gamepadOptionRow("gamepad-info-manual", lucide.BookOpen(), locales.GamepadViewManual(m.cx), locales.GamepadViewManualDetail(m.cx), false, true, m.openGamepadManual),
+					}},
+				}},
+			}}
+		},
+		Else: func(*core.Scope) core.Node {
+			return core.View{
+				TestID:   "gamepad-information-screen",
+				Class:    "flex min-h-0 flex-1 items-center justify-center px-4 py-8",
+				Children: []core.Node{m.homeEmptyState()},
+			}
+		},
+	}
+}
+
+func (m *appModel) gamepadInformationField(testID, label, placeholder string, value *core.Signal[string], readonly bool) core.Node {
+	class := textInputClass
+	if readonly {
+		class = readonlyInputClass
+	}
+	return core.View{Class: "flex flex-col gap-1", Children: []core.Node{
+		core.Text{Class: inputLabelClass, ContentFunc: func() string { return label }},
+		base.Input{
+			TestID:      testID,
+			Class:       class,
+			Value:       value.Get,
+			Placeholder: placeholder,
+			MaxLength:   80,
+			Readonly:    readonly,
+			OnChange: func(text string) {
+				value.Set(text)
+				m.gamepadInfoStatus.Set(gamepadInfoNone)
+			},
+		},
+	}}
+}
+
+func (m *appModel) gamepadInfoStatusText() string {
+	switch m.gamepadInfoStatus.Get() {
+	case gamepadInfoMissingFields:
+		return locales.GamepadInformationMissingFields(m.cx)
+	case gamepadInfoSaveFailed:
+		return locales.GamepadInformationSaveFailed(m.cx)
+	case gamepadInfoLoadFailed:
+		return locales.GamepadInformationLoadFailed(m.cx)
+	default:
+		return ""
+	}
+}
+
+func (m *appModel) gamepadInfoScreen() core.Node {
+	return core.Show{
+		When: func() bool { return hasDevice(m.connected.Get()) },
+		Then: func(*core.Scope) core.Node {
+			return core.Scroll{TestID: "gamepad-info-screen", Class: scrollFillClass, Children: []core.Node{
+				core.View{Class: pageContentWideClass, Children: []core.Node{
+					m.pageHeader(pageHeader{
+						backTestID:  "gamepad-info-back",
+						back:        m.backFromGamepadInfo,
+						titleTestID: "gamepad-info-title",
+						title:       func() string { return locales.GamepadInfoTitle(m.cx) },
+						subtitle:    func() string { return locales.GamepadInfoSubtitle(m.cx) },
+					}),
+					m.capabilitiesList(),
+				}},
+			}}
+		},
+		Else: func(*core.Scope) core.Node {
+			return core.View{
+				TestID:   "gamepad-info-screen",
+				Class:    "flex min-h-0 flex-1 items-center justify-center px-4 py-8",
+				Children: []core.Node{m.homeEmptyState()},
+			}
+		},
+	}
+}
+
+func (m *appModel) capabilitiesList() core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		if m.capabilitiesLoading.Get() {
 			return m.capabilitiesStatus(locales.CapabilitiesLoading(m.cx))
@@ -75,54 +278,58 @@ func (m *appModel) capabilitiesGrid() core.Node {
 		if caps == nil {
 			caps = &services.ControllerCapabilities{}
 		}
-		cards := []core.Node{
-			m.capabilityCard("gamepad-capability-protocol", locales.ProtocolLabel(m.cx), protocolName(m.connected.Get().Protocol)),
-			m.capabilityCard("gamepad-capability-vid", locales.CapabilitiesVid(m.cx), textValue(caps.VID)),
-			m.capabilityCard("gamepad-capability-pid", locales.CapabilitiesPid(m.cx), textValue(caps.PID)),
-			m.capabilityCard("gamepad-capability-model", locales.CapabilitiesModel(m.cx), intValue(caps.Model)),
-			m.capabilityCard("gamepad-capability-version", locales.CapabilitiesVersion(m.cx), textValue(caps.Version)),
-			m.capabilityCard("gamepad-capability-firmware-status", locales.CapabilitiesFirmwareStatus(m.cx), m.firmwareStatusValue()),
-			m.capabilityCard("gamepad-capability-firmware-latest", locales.CapabilitiesFirmwareLatest(m.cx), m.firmwareLatestValue()),
-			m.capabilityCard("gamepad-capability-joysticks", locales.CapabilitiesJoysticks(m.cx), axesValue(caps.JoystickLeft, caps.JoystickRight, caps.Joystick3D)),
-			m.capabilityCard("gamepad-capability-triggers", locales.CapabilitiesTriggers(m.cx), axesValue(caps.TriggerLeft, caps.TriggerRight, false)),
-			m.capabilityCard("gamepad-capability-buttons", locales.CapabilitiesButtons(m.cx), buttonsValue(m.cx, *caps)),
-			m.capabilityCard("gamepad-capability-motors", locales.CapabilitiesMotors(m.cx), intValue(caps.MotorCount)),
-			m.capabilityCard("gamepad-capability-macros", locales.CapabilitiesMacros(m.cx), macrosValue(*caps)),
-			m.capabilityCard("gamepad-capability-lights", locales.CapabilitiesLights(m.cx), intValue(caps.LightZones)),
-			m.capabilityCard("gamepad-capability-turbo", locales.CapabilitiesTurbo(m.cx), boolValue(m.cx, caps.Turbo)),
-			m.capabilityCard("gamepad-capability-gyroscope", locales.CapabilitiesGyroscope(m.cx), boolValue(m.cx, caps.Gyroscope)),
-			m.capabilityCard("gamepad-capability-eq", locales.CapabilitiesEQ(m.cx), boolValue(m.cx, caps.EQ)),
-			m.capabilityCard("gamepad-capability-nfc", locales.CapabilitiesNFC(m.cx), boolValue(m.cx, caps.NFC)),
+		rows := []core.Node{
+			m.capabilityRow("protocol", locales.ProtocolLabel(m.cx), protocolName(m.connected.Get().Protocol)),
+			m.capabilityRow("vid", locales.CapabilitiesVid(m.cx), textValue(caps.VID)),
+			m.capabilityRow("pid", locales.CapabilitiesPid(m.cx), textValue(caps.PID)),
+			m.capabilityRow("model", locales.CapabilitiesModel(m.cx), intValue(caps.Model)),
+			m.capabilityRow("version", locales.CapabilitiesVersion(m.cx), textValue(caps.Version)),
+			m.capabilityRow("firmware-status", locales.CapabilitiesFirmwareStatus(m.cx), m.firmwareStatusValue()),
+			m.capabilityRow("firmware-latest", locales.CapabilitiesFirmwareLatest(m.cx), m.firmwareLatestValue()),
+			m.capabilityRow("joysticks", locales.CapabilitiesJoysticks(m.cx), axesValue(caps.JoystickLeft, caps.JoystickRight, caps.Joystick3D)),
+			m.capabilityRow("triggers", locales.CapabilitiesTriggers(m.cx), axesValue(caps.TriggerLeft, caps.TriggerRight, false)),
+			m.capabilityRow("buttons", locales.CapabilitiesButtons(m.cx), buttonsValue(m.cx, *caps)),
+			m.capabilityRow("motors", locales.CapabilitiesMotors(m.cx), intValue(caps.MotorCount)),
+			m.capabilityRow("macros", locales.CapabilitiesMacros(m.cx), macrosValue(*caps)),
+			m.capabilityRow("lights", locales.CapabilitiesLights(m.cx), intValue(caps.LightZones)),
+			m.capabilityRow("turbo", locales.CapabilitiesTurbo(m.cx), boolValue(m.cx, caps.Turbo)),
+			m.capabilityRow("gyroscope", locales.CapabilitiesGyroscope(m.cx), boolValue(m.cx, caps.Gyroscope)),
+			m.capabilityRow("eq", locales.CapabilitiesEQ(m.cx), boolValue(m.cx, caps.EQ)),
+			m.capabilityRow("nfc", locales.CapabilitiesNFC(m.cx), boolValue(m.cx, caps.NFC)),
 		}
-		return core.View{
-			TestID:   "gamepad-capabilities",
-			Class:    "grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3",
-			Children: cards,
-		}
+		return core.View{TestID: "gamepad-capabilities", Class: cardClass, Children: append([]core.Node{
+			core.View{Class: cardHeaderClass, Children: []core.Node{
+				core.Text{Class: cardTitleClass, ContentFunc: func() string { return locales.GamepadInfoHeader(m.cx) }},
+			}},
+		}, rows...)}
 	})
 }
 
 func (m *appModel) capabilitiesStatus(text string) core.Node {
 	return core.View{TestID: "gamepad-capabilities-status", Class: cardClass + " p-3", Children: []core.Node{
 		core.Text{
-			Class:       "text-sm text-[#5c6a76] dark:text-[#8f98a0]",
+			Class:       mutedTextClass,
 			ContentFunc: func() string { return text },
 		},
 	}}
 }
 
-func (m *appModel) capabilityCard(testID, title, value string) core.Node {
-	return core.View{TestID: testID, Class: cardClass + " flex flex-col gap-1 p-3", Children: []core.Node{
-		core.Text{
-			Class:       "text-xs font-medium uppercase tracking-wider text-[#5c6a76] dark:text-[#8f98a0]",
-			ContentFunc: func() string { return title },
+func (m *appModel) capabilityRow(testID, title, value string) core.Node {
+	return core.View{
+		TestID: "gamepad-capability-" + testID,
+		Class:  "flex items-center justify-between gap-4 border-b border-border px-4 py-3",
+		Children: []core.Node{
+			core.Text{
+				Class:       "text-xs font-medium uppercase tracking-wider " + textMutedClass,
+				ContentFunc: func() string { return title },
+			},
+			core.Text{
+				TestID:      "gamepad-capability-" + testID + "-value",
+				Class:       "text-right " + cardTitleClass,
+				ContentFunc: func() string { return value },
+			},
 		},
-		core.Text{
-			TestID:      testID + "-value",
-			Class:       "text-sm font-semibold text-[#1b2838] dark:text-[#c6d4df]",
-			ContentFunc: func() string { return value },
-		},
-	}}
+	}
 }
 
 func protocolName(protocol services.Protocol) string {

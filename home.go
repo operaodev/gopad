@@ -11,7 +11,7 @@ import (
 func (m *appModel) home() core.Node {
 	return core.View{
 		TestID: "app",
-		Class:  "flex h-full w-full bg-[#f2f3f5] dark:bg-[#171a21] text-[#1b2838] dark:text-[#c6d4df]",
+		Class:  appShellClass,
 		Style:  core.Style{PaddingEnv: core.EnvAll(core.EnvSafeArea)},
 		Children: []core.Node{
 			m.sidebar(),
@@ -27,9 +27,9 @@ func (m *appModel) sidebar() core.Node {
 		TestID: "sidebar",
 		ClassFunc: func() string {
 			if m.sidebarExpanded() {
-				return "flex h-full w-56 shrink-0 flex-col border-r border-[#cfd8e3] dark:border-[#2a475e] bg-white dark:bg-[#1b2838]"
+				return sidebarExpandedClass
 			}
-			return "flex h-full w-14 shrink-0 flex-col border-r border-[#cfd8e3] dark:border-[#2a475e] bg-white dark:bg-[#1b2838]"
+			return sidebarNarrowClass
 		},
 		Children: []core.Node{
 			core.Show{
@@ -46,7 +46,7 @@ func (m *appModel) sidebar() core.Node {
 					When: func() bool { return !m.sidebarNarrow() },
 					Then: func(*core.Scope) core.Node {
 						return core.View{Class: "flex flex-col gap-1", Children: []core.Node{
-							core.View{Class: "mb-1 h-px w-full bg-[#dce6ef] dark:bg-[#2a475e]"},
+							core.View{Class: "mb-1 " + fullDividerClass},
 							m.sidebarToggle(),
 						}}
 					},
@@ -58,23 +58,14 @@ func (m *appModel) sidebar() core.Node {
 
 func (m *appModel) mainSidebar() core.Node {
 	return core.View{TestID: "main-sidebar", Class: "flex flex-col gap-1 px-2 pt-3", Children: []core.Node{
-		m.sidebarItem(
-			"sidebar-gopad-main",
-			func() *core.SVG { return lucide.Gamepad2() },
-			func() string { return locales.AppName(m.cx) },
-			"sidebar-gopad-main-label",
-			func() bool { return m.screen.Get() == screenDashboard },
-			m.showDashboard,
-		),
-		core.View{Class: "mx-1.5 my-2 h-px bg-[#dce6ef] dark:bg-[#2a475e]"},
 		m.gamepadButton(),
 		m.connectionButton(),
 		m.settingsButton(),
-		m.accountPopover(),
+		m.accountButton(),
 	}}
 }
 
-func (m *appModel) sidebarTrigger(icon func() *core.SVG, label func() string, labelTestID string) core.Node {
+func (m *appModel) sidebarTrigger(icon core.Node, label func() string, labelTestID string) core.Node {
 	return core.View{
 		ClassFunc: func() string {
 			if m.sidebarExpanded() {
@@ -83,7 +74,7 @@ func (m *appModel) sidebarTrigger(icon func() *core.SVG, label func() string, la
 			return "flex w-full items-center justify-center"
 		},
 		Children: []core.Node{
-			core.Icon{Class: "size-5 shrink-0", SVGFunc: icon},
+			icon,
 			core.Show{When: m.sidebarExpanded, Then: func(*core.Scope) core.Node {
 				return core.Text{
 					TestID:      labelTestID,
@@ -96,9 +87,26 @@ func (m *appModel) sidebarTrigger(icon func() *core.SVG, label func() string, la
 }
 
 func (m *appModel) sidebarItem(testID string, icon func() *core.SVG, label func() string, labelTestID string, active func() bool, press func()) core.Node {
+	return m.sidebarItemHighlight(testID, icon, label, labelTestID, active, active, press)
+}
+
+func (m *appModel) sidebarItemHighlight(testID string, icon func() *core.SVG, label func() string, labelTestID string, active, highlight func() bool, press func()) core.Node {
+	return m.sidebarButton(testID, core.Icon{
+		Class:   "size-5 shrink-0",
+		SVGFunc: icon,
+		StyleFunc: func() core.Style {
+			if active() || highlight() {
+				return core.Style{Color: m.cx.Palette().Accent}
+			}
+			return core.Style{}
+		},
+	}, label, labelTestID, active, press)
+}
+
+func (m *appModel) sidebarButton(testID string, icon core.Node, label func() string, labelTestID string, active func() bool, press func()) core.Node {
 	return base.Button{
 		TestID: testID,
-		Class:  "flex h-10 w-full items-center rounded px-1.5 text-[#5c6a76] dark:text-[#8f98a0] hover:bg-[#e4ebf2] dark:hover:bg-[#2a475e] hover:text-[#1b2838] dark:hover:text-[#c6d4df]",
+		Class:  sidebarItemClass,
 		StyleFunc: func() core.Style {
 			if active() {
 				return m.activeSurfaceStyle()
@@ -139,10 +147,16 @@ func (m *appModel) mainContent() core.Node {
 		switch m.screen.Get() {
 		case screenGamepad:
 			return m.gamepadScreen()
+		case screenGamepadInformation:
+			return m.gamepadInformationScreen()
+		case screenGamepadInfo:
+			return m.gamepadInfoScreen()
 		case screenConnection:
 			return m.connectionScreen()
 		case screenSettings:
 			return m.settingsScreen()
+		case screenAccount:
+			return m.accountScreen()
 		case screenLanguage:
 			return m.languageScreen()
 		case screenTheme:
@@ -151,7 +165,7 @@ func (m *appModel) mainContent() core.Node {
 			screenConfigureVibration, screenConfigureTurbo, screenConfigureLights, screenConfigureMacros:
 			return m.controllerConfigurationScreen()
 		default:
-			return m.body()
+			return m.connectionScreen()
 		}
 	})
 }

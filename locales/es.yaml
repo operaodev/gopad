@@ -1,10 +1,112 @@
-appName: GoPad
 connectionSection: Conexión
 gamepadSection: Mando
 gamepadSubtitle: Revisa el estado y la conexión de tu mando.
+gamepadOptionsTitle: Opciones disponibles
+gamepadConfigure: Configurar mando
+gamepadConfigureDetail: Botones, joysticks, gatillos y más.
+gamepadViewInfo: Ver características
+gamepadViewInfoDetail: Protocolo, firmware y características del mando.
+gamepadDisconnect: Desconectar mando
+gamepadDisconnectDetail: Cerrar la conexión actual.
+gamepadInformation: Información
+gamepadInformationDetail: Marca, modelo y manual del mando.
+gamepadInformationTitle: Información
+gamepadInformationSubtitle: Define la marca y el modelo para buscar el manual del mando.
+gamepadInformationHeader: Datos del mando
+gamepadBrand: Marca
+gamepadBrandPlaceholder: p. ej. Machenike
+gamepadModel: Modelo
+gamepadModelPlaceholder: p. ej. G6
+gamepadBluetoothAddress: Dirección Bluetooth
+gamepadViewManual: Ver manual
+gamepadViewManualDetail: Busca el manual del mando en manuals.plus.
+gamepadEdit: Editar
+gamepadSave: Guardar
+gamepadInformationMissingFields: Completa la marca y el modelo para abrir el manual.
+gamepadInformationSaveFailed: No se pudo guardar la información del mando.
+gamepadInformationLoadFailed: No se pudo cargar la información del mando.
+gamepadInfoTitle: Características
+gamepadInfoSubtitle: Información del mando y funciones compatibles.
+gamepadInfoHeader: Información del mando
+controllerPreviewTitle: Vista del mando
+controllerPreviewXbox: Diseño Xbox
+controllerPreviewNintendo: Diseño Nintendo
+controllerPreviewGyro: Giroscopio
+controllerPreviewWaiting: Esperando entrada del mando
+controllerPreviewIdle: Sin botones pulsados
+controllerPreviewLeftTrigger: Gatillo izquierdo
+controllerPreviewRightTrigger: Gatillo derecho
+controllerPreviewLeftStick: Joystick izquierdo
+controllerPreviewRightStick: Joystick derecho
 controllerConfigurationSubtitle: Ajusta el mando a tu forma de jugar.
 controllerConfigurationVibration: Vibración
 controllerConfigurationTurbo: Turbo
+configLoading: Leyendo la configuración del mando…
+configUnavailable: No se pudo leer la configuración del mando.
+configRetry: Reintentar
+configSave: Guardar
+configReset: Restablecer
+configSaving: Guardando…
+configSaved: Guardado
+configUnsaved: Cambios sin guardar
+configInvalid: Revisa los valores de esta sección.
+configRaw: Valor raw
+configAdvanced: Avanzado
+configStickLive: Posición del joystick en vivo
+configStickWaiting: Mueve el joystick para ver su posición en vivo.
+configCenter: Centro
+configRange: Rango
+configCurve: Curva
+configInvertX: Invertir X
+configInvertY: Invertir Y
+configSwapSticks: Intercambiar joysticks
+configSwapTriggers: Intercambiar gatillos
+configLeft: Izquierdo
+configRight: Derecho
+configShock: Shock
+configIntensity: Intensidad
+configShutdown: Apagado automático
+configShutdownOff: Nunca
+configSelectSource: Selecciona un botón
+configSelectSourceHint: Elige un botón físico del mando para cambiar su salida.
+configOutputFor: "Salida para {name}"
+configCurrentOutput: Salida actual
+configMatchPhysical: Igual al físico
+configKeyGamepad: Mando
+configKeySpecial: Especiales
+configOff: Desactivado
+configManual: Manual
+configAutomatic: Automático
+configTurboHint: Pulsa un botón para alternar entre Desactivado, Manual y Automático.
+configSpeed: Velocidad
+configGlobalKeys: Botones globales
+configLightZone: "Zona {number}"
+configColor: Color
+configColorWhite: Blanco
+configColorRed: Rojo
+configColorOrange: Naranja
+configColorYellow: Amarillo
+configColorGreen: Verde
+configColorCyan: Cian
+configColorBlue: Azul
+configColorPurple: Morado
+configColorPink: Rosa
+configColorOff: Apagado
+configBrightness: Brillo
+configBreathing: Respiración
+configApplyAll: Aplicar a todas las zonas
+configMacroSlot: "Macro {name}"
+configMacroStep: "Paso {number}"
+configMacroAddStep: Añadir paso
+configMacroDuplicate: Duplicar
+configMacroDelete: Eliminar
+configMacroPause: Pausa
+configMacroHold: Mantener
+configMacroReleaseHint: Cada paso suelta sus botones al terminar la pulsación y espera su pausa.
+configMacroDuration: Duración
+configMacroButtons: Botones
+configMs: "{value} ms"
+configSeconds: "{value} s"
 protocolLabel: Protocolo
 capabilitiesVid: VID
 capabilitiesPid: PID
@@ -51,7 +153,16 @@ themeDark: Oscuro
 themeLight: Claro
 accountButton: Cuenta
 accountTitle: Cuenta
-accountBody: La configuración del perfil llegará próximamente.
+accountSubtitle: Inicia sesión, conecta tu mando y entra en la partida.
+accountEmail: Correo electrónico
+accountEmailPlaceholder: gophergamer@golang.com
+accountPassword: Contraseña
+accountPasswordPlaceholder: gokiller321
+accountSignIn: Iniciar sesión
+accountCreate: Crear cuenta
+accountConfirmPassword: Confirmar contraseña
+accountConfirmPasswordPlaceholder: Repite tu contraseña
+accountBackToSignIn: Volver a iniciar sesión
 compatible: Compatible
 notCompatible: No compatible
 connectingBody: La conexión está en curso.

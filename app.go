@@ -9,9 +9,9 @@ import (
 	"github.com/operaodev/gopad/services"
 )
 
-// Root starts the controller dashboard with its devices panel open.
+// Root starts the app on the Connection screen with device discovery open.
 func Root(cx *core.Scope) core.Node {
-	cx.SetTheme(steamTheme())
+	cx.SetTheme(gopadTheme())
 	return newAppModel(cx, services.NewDeviceService()).view()
 }
 

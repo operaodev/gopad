@@ -36,24 +36,21 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | Path | Responsibility |
 | --- | --- |
 | `app.go` | Entry point: sets the theme and starts the app model in a 980×760 window. |
-| `appmodel.go` | Shared `appModel`: signals, screens, scanning/connection lifecycle, language and theme persistence. |
+| `appmodel.go` | Shared `appModel`: signals, screens, scanning/connection lifecycle, language and theme persistence, and the configuration model wiring. |
 | `home.go` | App shell: sidebar, sidebar items/toggle and `mainContent` switch. |
 | `gamepad.go` | Gamepad section: sidebar entry, status screen, available options, characteristics list and connected/off icon. |
-| `configuration.go` | Controller configuration sidebar, option navigation and configuration screens. |
-| `configuration_state.go` | Saved baseline, editable draft, async load/save and per-section validation. |
-| `configuration_controls.go` | Shared circles, sliders, switches, key palettes and save/reset footer. |
-| `configuration_buttons.go` | Visual button remapping with output key palette. |
-| `configuration_analog.go` | Joystick and trigger center, range, curve, invert and swap editors. |
-| `configuration_vibration.go` | Motor intensities, shock levels and inactivity shutdown. |
-| `configuration_lights.go` | Lighting zones, presets, RGB, brightness, speed and breathing. |
-| `configuration_macros.go` | Macro slots, steps, hold and release-pause timing. |
+| `configuration.go` | Controller configuration navigation, dark sidebar and screen shell. |
+| `ui/screens/configuration/` | Configuration editors (sticks, triggers, buttons, vibration, turbo, lights, macros), draft/save state, key palettes, stick tracking and rumble preview. |
 | `empty_states.go` | Shared no-controller and Bluetooth-off states. |
 | `connection.go` | Connection screen: connected controller, nearby devices list and scan action. |
 | `settings.go` | Settings, language and theme screens, plus shared settings rows/options. |
 | `account.go` | Account section: sidebar entry, email/password form and sign-in/create-account actions. |
 | `components.go` | Shared `cardClass`, `cardHeaderClass`, primary/secondary buttons. |
-| `styles.go` | Theme-aware active surface style. |
-| `theme.go` | Light and dark GoPad cyan palettes. |
+| `ui/components/` | Pure reusable pieces with props and callbacks, such as tabs, numeric steppers and option rows. |
+| `ui/icons/` | Controller key icons (A/B/X/Y, bumpers, triggers and d-pad) shared by the preview and editors. |
+| `ui/screens/` | Screen shells and layouts that do not own app state: Connection, Gamepad, Configuration, Settings, Language, Theme and Account. |
+| `ui/theme/` | Light and dark palettes, the app theme and shared style tokens. |
+| `styles.go` | Short aliases for the `ui/theme` style tokens. |
 | `icons.go` | Custom `gamepad-off` SVG. |
 | `internal/domain/` | Entities and domain rules: `Gamepad`, errors and the manual search URL. |
 | `internal/application/ports/` | Driven ports the use cases depend on, such as `GamepadRepository`. |
@@ -70,12 +67,13 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 
 - `appModel` owns all shared state. Signals come from `core` (`core.NewSignal`, `core.NewCollection`).
 - Screens are selected with the `screen` signal: `screenConnection`, `screenGamepad`, `screenGamepadInformation`, `screenGamepadInfo`, `screenSettings`, `screenAccount`, `screenLanguage`, `screenTheme` and the `screenConfigure*` controller options.
-- **Configure** collapses the main sidebar to its icon rail and shows a second, tinted sidebar with Joysticks, Triggers, Buttons, Vibration, Turbo, Lights and Macros. Its page back button returns to the Gamepad screen and restores the main sidebar.
+- **Configure** collapses the main sidebar to its icon rail and shows a second, tinted sidebar with Joysticks, Triggers, Buttons, Vibration, Turbo, Lights and Macros. Its page back button returns to the Gamepad screen and restores the main sidebar. The editors and configuration state live in `ui/screens/configuration`; `appModel` only wires live services and navigation through `configuration.ModelProps`.
 - The main sidebar has no app/dashboard entry: Gamepad, Connection, Settings and Account are the top-level sections.
 - Configuration reads `ReadConfig` once per session into a saved baseline and an editable draft. Each screen saves only its own `ControllerConfig` section; **Restablecer** restores that section from the saved baseline.
 - Every configuration screen has a fixed footer with **Restablecer** and **Guardar** aligned right. Saving is disabled while clean, invalid or in flight.
 - Joystick and trigger curves are `services.AnalogCurve`, golinker's two control points stored as `[x1, y1, x2, y2]` in the 0..255 grid, exactly like KeyLinker. The line runs from `(0,0)` through both points to `(255,255)`; both points drag in X and Y while staying ordered. Use `WithFirst`/`WithSecond` and `Valid` from golinker. Each curve has a preset select (**Default**, **Quick**, **Slow**, **Smooth**, **Fine**, **Custom**) whose values come from `AnalogCurvePreset`; dragging a point switches it to **Custom**.
-- Macro editing follows `golinker` limits: 1–16 steps, 20 ms minimum, 5 ms increments, and keys restricted to `MacroLayout`. Each button step is written as a hold row followed by a no-button release/pause row. GoPad writes macros as one-shot (`Loop = 0`); the undecoded loop bytes are not exposed.
+- Macro editing follows `golinker` limits: 1–16 steps, 20 ms minimum, 5 ms increments, and keys restricted to `MacroLayout`. Each button step is written as a hold row followed by a no-button release/pause row. GoPad writes macros as one-shot (`Loop = 0`); the undecoded loop bytes are not exposed. Slots switch through a tab bar; steps are compact rows and open a dialog for buttons, hold and pause, so the old button matrix is gone.
+- **Buttons** lists every physical pair as source → output. Pressing a row opens a dialog that captures the next controller button, with a palette fallback for outputs that cannot be pressed. **Turbo** shows only the supported buttons with the Fluent A/B/X/Y and trigger icons, cycling Off → Manual → Automatic; global keys stay in the stored settings but are not edited. **Lights** hides the zone picker for a single zone, uses square zone tabs for several, and edits color with an HSV area, a hue slider and the R/G/B sliders.
 - `mainContent` renders the current screen through `core.Dynamic`.
 - Use reactive fields for UI that changes: `ClassFunc`, `StyleFunc`, `ContentFunc`, `SVGFunc`, `core.Show`, `core.Dynamic`.
 - Reading `m.cx.Env().Window()` or a signal inside those functions tracks changes. Do **not** read signals eagerly while building a static node unless the value is intentionally fixed at mount.

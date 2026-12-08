@@ -1,18 +1,19 @@
-package main
+package theme
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// gopadTheme is the GoPad theme, built around the cyan of the app icon with
-// light and dark palettes.
-func gopadTheme() *core.Theme {
+// Theme is the GoPad theme, built around the cyan of the app icon with light
+// and dark palettes.
+func Theme() *core.Theme {
 	return &core.Theme{
-		Light:  gopadLightPalette(),
-		Dark:   gopadDarkPalette(),
+		Light:  LightPalette(),
+		Dark:   DarkPalette(),
 		Radius: 4,
 	}
 }
 
-func gopadLightPalette() core.Palette {
+// LightPalette is the light appearance.
+func LightPalette() core.Palette {
 	background := core.RGB(0xf1f6f6)
 	surface := core.RGB(0xffffff)
 	panel := core.RGB(0xd5e8e7)
@@ -82,7 +83,8 @@ func gopadLightPalette() core.Palette {
 	}
 }
 
-func gopadDarkPalette() core.Palette {
+// DarkPalette is the dark appearance.
+func DarkPalette() core.Palette {
 	background := core.RGB(0x061415)
 	surface := core.RGB(0x0b1e20)
 	panel := core.RGB(0x123437)

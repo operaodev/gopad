@@ -99,7 +99,7 @@ func (m *appModel) controllerConfigurationSidebar() core.Node {
 			m.controllerConfigurationButton(
 				vibrationTriggerID,
 				vibrationLabelID,
-				gamepadVibrationIcon,
+				lucide.Vibrate,
 				locales.ControllerConfigurationVibration,
 				screenConfigureVibration,
 			),

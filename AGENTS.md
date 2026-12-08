@@ -70,10 +70,11 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 
 - `appModel` owns all shared state. Signals come from `core` (`core.NewSignal`, `core.NewCollection`).
 - Screens are selected with the `screen` signal: `screenConnection`, `screenGamepad`, `screenGamepadInformation`, `screenGamepadInfo`, `screenSettings`, `screenAccount`, `screenLanguage`, `screenTheme` and the `screenConfigure*` controller options.
-- **Configure** replaces the main sidebar with Joysticks, Triggers, Buttons, Vibration, Turbo, Lights and Macros. Its page back button returns to the Gamepad screen and main sidebar.
+- **Configure** collapses the main sidebar to its icon rail and shows a second, tinted sidebar with Joysticks, Triggers, Buttons, Vibration, Turbo, Lights and Macros. Its page back button returns to the Gamepad screen and restores the main sidebar.
 - The main sidebar has no app/dashboard entry: Gamepad, Connection, Settings and Account are the top-level sections.
 - Configuration reads `ReadConfig` once per session into a saved baseline and an editable draft. Each screen saves only its own `ControllerConfig` section; **Restablecer** restores that section from the saved baseline.
 - Every configuration screen has a fixed footer with **Restablecer** and **Guardar** aligned right. Saving is disabled while clean, invalid or in flight.
+- Joystick and trigger curves are `services.AnalogCurve`, golinker's two control points stored as `[x1, y1, x2, y2]` in the 0..255 grid, exactly like KeyLinker. The line runs from `(0,0)` through both points to `(255,255)`; both points drag in X and Y while staying ordered. Use `WithFirst`/`WithSecond` and `Valid` from golinker. Each curve has a preset select (**Default**, **Quick**, **Slow**, **Smooth**, **Fine**, **Custom**) whose values come from `AnalogCurvePreset`; dragging a point switches it to **Custom**.
 - Macro editing follows `golinker` limits: 1–16 steps, 20 ms minimum, 5 ms increments, and keys restricted to `MacroLayout`. Each button step is written as a hold row followed by a no-button release/pause row. GoPad writes macros as one-shot (`Loop = 0`); the undecoded loop bytes are not exposed.
 - `mainContent` renders the current screen through `core.Dynamic`.
 - Use reactive fields for UI that changes: `ClassFunc`, `StyleFunc`, `ContentFunc`, `SVGFunc`, `core.Show`, `core.Dynamic`.

@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
 	"github.com/operaodev/gopad/services"
+	"github.com/operaodev/gopad/ui/screens"
 )
 
 // connectionButton is the sidebar entry that opens the connection screen.
@@ -24,201 +25,85 @@ func (m *appModel) connectionButton() core.Node {
 // connectionScreen shows the connected controller and nearby devices with the
 // same card layout as the settings screen.
 func (m *appModel) connectionScreen() core.Node {
-	return core.Scroll{TestID: "connection-screen", Class: scrollFillClass, Children: []core.Node{
-		core.View{Class: pageContentClass, Children: []core.Node{
-			m.pageHeader(pageHeader{
-				titleTestID: "connection-title",
-				title:       func() string { return locales.ConnectionSection(m.cx) },
-				subtitle:    func() string { return locales.DevicesPanelSubtitle(m.cx) },
-			}),
-			m.connectionNotice(),
-			m.connectionConnectedCard(),
-			m.connectionConnectingCard(),
-			m.connectionDevicesCard(),
-		}},
-	}}
-}
-
-func (m *appModel) connectionNotice() core.Node {
-	return core.Show{
-		When: func() bool { return m.notice.Get().Title != "" },
-		Then: func(*core.Scope) core.Node {
-			return core.View{
-				TestID:     "connect-notice",
-				Class:      "flex items-start gap-2 rounded border border-danger-notice-border bg-danger-surface px-4 py-3",
-				Role:       core.RoleStatus,
-				LiveRegion: core.LiveRegionAssertive,
-				Children: []core.Node{
-					core.Icon{Class: "mt-0.5 size-4 shrink-0 text-danger-text", SVG: lucide.CircleAlert()},
-					core.View{Class: "flex min-w-0 flex-col gap-0.5", Children: []core.Node{
-						core.Text{
-							TestID:      "connect-notice-title",
-							Class:       dangerTitleClass,
-							ContentFunc: func() string { return m.notice.Get().Title },
-						},
-						core.Text{
-							TestID:      "connect-notice-detail",
-							Class:       "text-xs text-text",
-							ContentFunc: func() string { return m.notice.Get().Detail },
-						},
-					}},
-				},
+	return screens.Connection(screens.ConnectionProps{
+		ScreenTestID: "connection-screen",
+		TitleTestID:  "connection-title",
+		Title:        locales.ConnectionSection(m.cx),
+		Subtitle:     locales.DevicesPanelSubtitle(m.cx),
+		Icon:         appGamepadIcon,
+		Notice: func() *screens.ConnectionNotice {
+			notice := m.notice.Get()
+			if notice.Title == "" {
+				return nil
+			}
+			return &screens.ConnectionNotice{Title: notice.Title, Detail: notice.Detail}
+		},
+		Connected: func() *screens.ConnectedDevice {
+			device := m.connected.Get()
+			if !hasDevice(device) {
+				return nil
+			}
+			name := deviceName(device)
+			return &screens.ConnectedDevice{
+				Title:           locales.YourDevice(m.cx),
+				Name:            name,
+				Detail:          locales.ConnectedDetail(m.cx, name),
+				DisconnectLabel: locales.Disconnect(m.cx),
+				OnDisconnect:    m.disconnectDevice,
 			}
 		},
-	}
-}
-
-func (m *appModel) connectionConnectedCard() core.Node {
-	return core.Show{
-		When: func() bool { return hasDevice(m.connected.Get()) },
-		Then: func(*core.Scope) core.Node {
-			device := func() services.Device { return m.connected.Get() }
-			return core.View{
-				TestID: "connected",
-				Class:  cardClass,
-				Children: []core.Node{
-					core.View{Class: cardHeaderClass, Children: []core.Node{
-						core.Text{
-							Class:       cardTitleClass,
-							ContentFunc: func() string { return locales.YourDevice(m.cx) },
-						},
-					}},
-					core.View{Class: "flex items-center gap-3 px-4 py-3", Children: []core.Node{
-						core.Icon{TestID: "connected-gamepad", Class: "size-9 shrink-0 " + textAccentClass, SVG: appGamepadIcon()},
-						core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-							core.Text{
-								Class:       "truncate " + cardTitleClass,
-								ContentFunc: func() string { return deviceName(device()) },
-							},
-							core.Text{
-								TestID:      "connected-detail",
-								Class:       "truncate text-xs text-text-muted",
-								ContentFunc: func() string { return locales.ConnectedDetail(m.cx, deviceName(device())) },
-							},
-						}},
-						base.Button{
-							TestID:    "disconnect",
-							Class:     "shrink-0 rounded border border-danger-border px-3 py-1.5 text-xs font-medium text-danger-text hover:bg-danger-hover",
-							LabelFunc: func() string { return locales.Disconnect(m.cx) },
-							OnPress:   func(core.PressEvent) { m.disconnectDevice() },
-							Children: []core.Node{
-								core.Text{ContentFunc: func() string { return locales.Disconnect(m.cx) }},
-							},
-						},
-					}},
-				},
+		Connecting: func() *screens.ConnectingDevice {
+			device := m.connecting.Get()
+			if !hasDevice(device) {
+				return nil
+			}
+			label := locales.CancelConnect(m.cx)
+			if m.canceling.Get() {
+				label = locales.Canceling(m.cx)
+			}
+			return &screens.ConnectingDevice{
+				Name:        locales.ConnectingTo(m.cx, deviceName(device)),
+				CancelLabel: label,
+				Busy:        m.canceling.Get,
+				OnCancel:    m.cancelConnect,
 			}
 		},
-	}
-}
-
-func (m *appModel) connectionConnectingCard() core.Node {
-	return core.Show{
-		When: func() bool { return hasDevice(m.connecting.Get()) },
-		Then: func(*core.Scope) core.Node {
-			device := func() services.Device { return m.connecting.Get() }
-			return core.View{
-				TestID: "connecting",
-				Class:  cardClass + " flex items-center gap-3 px-4 py-3",
-				Children: []core.Node{
-					core.Icon{Class: "size-9 shrink-0 " + textPrimaryClass, SVG: appGamepadIcon()},
-					core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-						core.Text{
-							Class: "truncate " + cardTitleClass,
-							ContentFunc: func() string {
-								if m.canceling.Get() {
-									return locales.Canceling(m.cx)
-								}
-								return locales.ConnectingTo(m.cx, deviceName(device()))
-							},
-						},
-					}},
-					base.Button{
-						TestID: "cancel-connect",
-						Class:  "shrink-0 rounded border border-border px-3 py-1.5 text-xs font-medium text-accent hover:bg-surface-hover disabled:opacity-50",
-						LabelFunc: func() string {
-							return locales.CancelConnect(m.cx)
-						},
-						Disabled: func() bool { return m.canceling.Get() },
-						OnPress:  func(core.PressEvent) { m.cancelConnect() },
-						Children: []core.Node{
-							core.Text{ContentFunc: func() string {
-								if m.canceling.Get() {
-									return locales.Canceling(m.cx)
-								}
-								return locales.CancelConnect(m.cx)
-							}},
-						},
-					},
-				},
-			}
+		DevicesTitle:   locales.NearbyDevices(m.cx),
+		ScanAgainLabel: locales.ScanAgain(m.cx),
+		Scanning:       m.scanning.Get,
+		ScanDisabled: func() bool {
+			return hasDevice(m.connecting.Get()) || hasDevice(m.connected.Get())
 		},
-	}
-}
-
-func (m *appModel) connectionDevicesCard() core.Node {
-	return core.View{
-		TestID: "devices-panel",
-		Class:  cardClass,
-		Children: []core.Node{
-			core.View{Class: cardHeaderClass + " flex items-center justify-between gap-3", Children: []core.Node{
-				core.Text{
-					Class:       cardTitleClass,
-					ContentFunc: func() string { return locales.NearbyDevices(m.cx) },
-				},
-				base.Button{
-					TestID: "scan-again",
-					Class:  "flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-accent hover:bg-surface-hover disabled:opacity-40",
-					LabelFunc: func() string {
-						return locales.ScanAgain(m.cx)
-					},
-					Disabled: func() bool {
-						return hasDevice(m.connecting.Get()) || hasDevice(m.connected.Get())
-					},
-					OnPress: func(core.PressEvent) { m.rescan() },
-					Children: []core.Node{
-						core.Icon{
-							TestID: "scan-icon",
-							Class:  "size-3.5",
-							SVG:    lucide.RefreshCw(),
-							StyleFunc: func() core.Style {
-								if m.scanning.Get() {
-									return core.Style{Animation: core.KeyframeAnimation{Keyframes: core.KeyframesSpin}}
-								}
-								return core.Style{}
-							},
-						},
-						core.Text{ContentFunc: func() string { return locales.ScanAgain(m.cx) }},
-					},
-				},
-			}},
-			m.deviceList(),
-		},
-	}
+		OnScan:     m.rescan,
+		DeviceList: m.deviceList(),
+	})
 }
 
 func (m *appModel) deviceList() core.Node {
-	return core.List{
-		TestID:        "devices",
-		Count:         m.devices.Len,
-		Key:           func(i int) any { return m.devices.KeyAt(i) },
-		EstimatedSize: 52,
-		StyleFunc: func() core.Style {
-			rows := m.devices.Len()
-			height := core.Points(168)
-			if rows > 0 {
-				height = core.Points(rows) * 52
+	return core.Dynamic(func(*core.Scope) core.Node {
+		count := m.devices.Len()
+		if count == 0 {
+			return core.View{
+				TestID:   "devices",
+				Class:    "flex min-h-64 items-center justify-center",
+				Children: []core.Node{m.emptyState()},
 			}
-			return core.Style{Height: core.Pt(height)}
-		},
-		Empty: m.emptyState(),
-		Row:   func(_ *core.Scope, row core.ListRow) core.Node { return m.deviceRow(row) },
-	}
+		}
+		rows := make([]core.Node, 0, count)
+		for index := 0; index < count; index++ {
+			rows = append(rows, m.deviceRow(index))
+		}
+		return core.View{
+			TestID:   "devices",
+			Class:    "flex flex-col",
+			Children: rows,
+		}
+	})
 }
 
 func (m *appModel) emptyState() core.Node {
 	return core.View{
-		Class: "flex h-full flex-col items-center justify-center gap-2 text-center",
+		Class: "flex flex-col items-center justify-center gap-2 text-center",
 		Children: []core.Node{
 			core.Icon{Class: "size-10 text-text-muted", SVG: appGamepadIcon()},
 			core.Text{
@@ -238,9 +123,9 @@ func (m *appModel) emptyState() core.Node {
 	}
 }
 
-func (m *appModel) deviceRow(row core.ListRow) core.Node {
+func (m *appModel) deviceRow(index int) core.Node {
 	current := func() services.Device {
-		device, _ := m.devices.At(row.Index())
+		device, _ := m.devices.At(index)
 		return device
 	}
 	return base.Button{

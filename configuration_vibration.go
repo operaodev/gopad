@@ -288,7 +288,7 @@ func (m *appModel) vibrationAllButton(motor services.MotorConfig) core.Node {
 		Children: []core.Node{
 			core.Icon{
 				Class: iconClass,
-				SVG:   lucide.Vibrate(),
+				SVG:   gamepadVibrationIcon(),
 			},
 		},
 	}

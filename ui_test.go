@@ -425,11 +425,12 @@ func TestMainSectionsHideBackButton(t *testing.T) {
 	app.WaitFor("id:language-screen", time.Second)
 	app.Find("id:language-back")
 
-	app.Press("id:account-trigger")
-	app.WaitFor("id:account-screen", time.Second)
-	if app.Exists("id:account-back") {
-		t.Fatal("Account is a main section and shows a back button")
-	}
+	// Account is disabled for the first release.
+	// app.Press("id:account-trigger")
+	// app.WaitFor("id:account-screen", time.Second)
+	// if app.Exists("id:account-back") {
+	// 	t.Fatal("Account is a main section and shows a back button")
+	// }
 }
 
 func TestGamepadSectionShowsNoController(t *testing.T) {
@@ -1576,34 +1577,35 @@ func TestThemeSwitchChangesAppearance(t *testing.T) {
 	}
 }
 
-func TestAccountButtonOpensScreen(t *testing.T) {
-	service := &fakeDeviceService{devices: []services.Device{
-		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
-	}}
-
-	app := startApp(t, service, "en")
-	app.WaitFor("id:devices-panel", time.Second)
-	app.Press("id:account-trigger")
-	app.WaitFor("id:account-screen", time.Second)
-	app.Find("id:account-title")
-	app.Find("id:account-email")
-	app.Find("id:account-password")
-	app.Find("id:account-sign-in")
-	app.Find("id:account-create")
-}
-
-func TestAccountCreateFormShowsConfirmation(t *testing.T) {
-	app := startApp(t, connectedFakeService(), "en")
-	app.WaitFor("id:devices-panel", time.Second)
-	app.Press("id:account-trigger")
-	app.WaitFor("id:account-screen", time.Second)
-
-	app.Press("id:account-create")
-	app.WaitFor("id:account-confirm-password", time.Second)
-	app.Find("id:account-password")
-	app.Press("id:account-back-to-sign-in")
-	app.WaitFor("id:account-email", time.Second)
-}
+// Account is disabled for the first release.
+// func TestAccountButtonOpensScreen(t *testing.T) {
+// 	service := &fakeDeviceService{devices: []services.Device{
+// 		{Identifier: "KeyLinker Pad", Address: "supported", RSSI: -55, Protocol: services.ProtocolKeyLinker},
+// 	}}
+//
+// 	app := startApp(t, service, "en")
+// 	app.WaitFor("id:devices-panel", time.Second)
+// 	app.Press("id:account-trigger")
+// 	app.WaitFor("id:account-screen", time.Second)
+// 	app.Find("id:account-title")
+// 	app.Find("id:account-email")
+// 	app.Find("id:account-password")
+// 	app.Find("id:account-sign-in")
+// 	app.Find("id:account-create")
+// }
+//
+// func TestAccountCreateFormShowsConfirmation(t *testing.T) {
+// 	app := startApp(t, connectedFakeService(), "en")
+// 	app.WaitFor("id:devices-panel", time.Second)
+// 	app.Press("id:account-trigger")
+// 	app.WaitFor("id:account-screen", time.Second)
+//
+// 	app.Press("id:account-create")
+// 	app.WaitFor("id:account-confirm-password", time.Second)
+// 	app.Find("id:account-password")
+// 	app.Press("id:account-back-to-sign-in")
+// 	app.WaitFor("id:account-email", time.Second)
+// }
 
 func TestScanIconSpinsWhileScanning(t *testing.T) {
 	service := &fakeDeviceService{devices: []services.Device{
@@ -1868,12 +1870,13 @@ func TestScreenshots(t *testing.T) {
 	app.WaitFor("id:connected", time.Second)
 	app.Screenshot("en/connection-connected")
 
-	app.Press("id:account-trigger")
-	app.WaitFor("id:account-screen", time.Second)
-	app.Screenshot("en/account")
-	app.Press("id:account-create")
-	app.WaitFor("id:account-confirm-password", time.Second)
-	app.Screenshot("en/account-create")
+	// Account is disabled for the first release.
+	// app.Press("id:account-trigger")
+	// app.WaitFor("id:account-screen", time.Second)
+	// app.Screenshot("en/account")
+	// app.Press("id:account-create")
+	// app.WaitFor("id:account-confirm-password", time.Second)
+	// app.Screenshot("en/account-create")
 
 	app.Press("id:settings-trigger")
 	app.WaitFor("id:settings-screen", time.Second)

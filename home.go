@@ -70,7 +70,8 @@ func (m *appModel) mainSidebar() core.Node {
 		m.gamepadButton(),
 		m.connectionButton(),
 		m.settingsButton(),
-		m.accountButton(),
+		// Account is disabled for the first release.
+		// m.accountButton(),
 	}}
 }
 

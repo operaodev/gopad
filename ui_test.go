@@ -1196,6 +1196,50 @@ func TestRangeSliderHighHandleMapsToRange(t *testing.T) {
 	}
 }
 
+func TestConfigurationAdjustmentKeepsScroll(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:controller-config-scroll", time.Second)
+
+	app.Scroll("id:controller-config-scroll", 200)
+	before := app.Find("id:controller-config-scroll").Offset
+	if before.Y == 0 {
+		t.Fatal("the configuration scroll did not move")
+	}
+
+	app.Press("id:config-stick-left-curve-preset")
+	app.Press("id:config-stick-left-curve-preset-smooth")
+	app.WaitFor("text:Unsaved changes", time.Second)
+
+	after := app.Find("id:controller-config-scroll").Offset
+	if after.Y != before.Y {
+		t.Fatalf("scroll offset changed from %v to %v after an adjustment", before, after)
+	}
+}
+
+func TestVibrationMotorClickRumbles(t *testing.T) {
+	app := startAppWith(t, connectedFakeService(), "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	app.SetGamepadInfo(0, gamepad.FamilyXbox, 0x045e, 0x02fd, true)
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-vibration-trigger")
+	app.WaitFor("id:config-vibration-editor", time.Second)
+	app.Press("id:config-vibration-left-motor")
+
+	rumbles := app.GamepadRumbles()
+	if len(rumbles) == 0 {
+		t.Fatal("clicking the left motor did not rumble")
+	}
+	last := rumbles[len(rumbles)-1]
+	if last.ID != 0 || last.LowFreq == 0 || last.HighFreq != 0 {
+		t.Fatalf("rumble = %#v, want the left channel", last)
+	}
+}
+
 func TestConfigurationSliderDragContinues(t *testing.T) {
 	service := connectedFakeService()
 	app := startApp(t, service, "en")

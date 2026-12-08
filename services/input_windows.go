@@ -31,6 +31,7 @@ var (
 	procFreePrep      = hidDLL.NewProc("HidD_FreePreparsedData")
 	procGetCaps       = hidDLL.NewProc("HidP_GetCaps")
 	procGetProduct    = hidDLL.NewProc("HidD_GetProductString")
+	procSetOutReport  = hidDLL.NewProc("HidD_SetOutputReport")
 	procEnumIf        = setupapi.NewProc("SetupDiEnumDeviceInterfaces")
 	procGetInterface  = setupapi.NewProc("SetupDiGetDeviceInterfaceDetailW")
 	procGetClassDevs  = setupapi.NewProc("SetupDiGetClassDevsW")
@@ -76,6 +77,12 @@ func (p *inputPlatform) motion() (ControllerMotion, bool) {
 		return ControllerMotion{}, false
 	}
 	return p.source.motion, true
+}
+
+func (p *inputPlatform) hasRumble() bool { return p.source.hasRumble() }
+
+func (p *inputPlatform) rumble(left, right float64, duration time.Duration) error {
+	return p.source.rumble(left, right, duration)
 }
 
 func (p *inputPlatform) close() {
@@ -144,8 +151,10 @@ type hidCandidate struct {
 type hidReader struct {
 	handle    windows.Handle
 	inputLen  int
+	outputLen int
 	reports   chan []byte
 	done      chan struct{}
+	writeMu   sync.Mutex
 	closeOnce sync.Once
 }
 
@@ -401,10 +410,11 @@ func openHIDCandidate(candidate hidCandidate) (*hidReader, error) {
 		return nil, fmt.Errorf("gopad: open HID gamepad: %w", err)
 	}
 	reader := &hidReader{
-		handle:   handle,
-		inputLen: candidate.inputLen,
-		reports:  make(chan []byte, 32),
-		done:     make(chan struct{}),
+		handle:    handle,
+		inputLen:  candidate.inputLen,
+		outputLen: candidate.outputLen,
+		reports:   make(chan []byte, 32),
+		done:      make(chan struct{}),
 	}
 	go reader.readLoop()
 	return reader, nil
@@ -435,6 +445,89 @@ func (r *hidReader) close() {
 		_, _, _ = procCancelIoEx.Call(uintptr(r.handle), 0)
 		_ = windows.CloseHandle(r.handle)
 	})
+}
+
+func (r *hidReader) write(data []byte) error {
+	if len(data) == 0 {
+		return fmt.Errorf("gopad: empty HID report")
+	}
+	size := r.outputLen
+	if size < len(data) {
+		size = len(data)
+	}
+	buf := make([]byte, size)
+	copy(buf, data)
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
+	var wrote uint32
+	writeErr := windows.WriteFile(r.handle, buf, &wrote, nil)
+	if writeErr == nil {
+		return nil
+	}
+	// Some Windows HID stacks reject WriteFile for output reports but accept
+	// HidD_SetOutputReport.
+	ok, _, setErr := procSetOutReport.Call(uintptr(r.handle), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if ok != 0 {
+		return nil
+	}
+	return fmt.Errorf("gopad: write HID report: %v; HidD_SetOutputReport: %v", writeErr, setErr)
+}
+
+// rumble sends the Switch Pro HD-rumble output report to the HID handle the
+// input reader already owns.
+func (s *hidPadSource) rumble(left, right float64, duration time.Duration) error {
+	s.mu.Lock()
+	reader := s.reader
+	havePad := s.havePad
+	s.mu.Unlock()
+	if reader == nil || !havePad {
+		return fmt.Errorf("gopad: no HID gamepad for rumble")
+	}
+	left = clampUnitFloat(left)
+	right = clampUnitFloat(right)
+	leftData := encodeRumble(left)
+	rightData := encodeRumble(right)
+	deadline := time.Now().Add(duration)
+	var seq byte
+	for time.Now().Before(deadline) {
+		buf := make([]byte, 49)
+		buf[0], buf[1] = 0x10, seq
+		copy(buf[2:6], leftData[:])
+		copy(buf[6:10], rightData[:])
+		if err := reader.write(buf); err != nil {
+			return err
+		}
+		seq++
+		time.Sleep(40 * time.Millisecond)
+	}
+	neutral := make([]byte, 49)
+	neutral[0], neutral[1] = 0x10, seq
+	copy(neutral[2:6], []byte{0x00, 0x01, 0x40, 0x40})
+	copy(neutral[6:10], []byte{0x00, 0x01, 0x40, 0x40})
+	return reader.write(neutral)
+}
+
+func (s *hidPadSource) hasRumble() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reader != nil && s.havePad
+}
+
+func encodeRumble(amplitude float64) [4]byte {
+	if amplitude <= 0 {
+		return [4]byte{0x00, 0x01, 0x40, 0x40}
+	}
+	if amplitude >= 0.6 {
+		return [4]byte{0x28, 0x88, 0x60, 0x60}
+	}
+	if amplitude >= 0.3 {
+		return [4]byte{0x40, 0x40, 0x40, 0x40}
+	}
+	return [4]byte{0x00, 0x01, 0x80, 0x40}
+}
+
+func clampUnitFloat(value float64) float64 {
+	return min(max(value, 0), 1)
 }
 
 // switchProPad decodes a standard 0x30 Switch Pro input report.

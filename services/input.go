@@ -2,6 +2,7 @@ package services
 
 import (
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gamepad"
@@ -77,6 +78,23 @@ func (s *InputService) Motion() (ControllerMotion, bool) {
 		return ControllerMotion{}, false
 	}
 	return s.platform.motion()
+}
+
+// HasHIDRumble reports whether the platform HID controller can be rumbled.
+func (s *InputService) HasHIDRumble() bool {
+	if DisableHIDInput {
+		return false
+	}
+	return s.platform.hasRumble()
+}
+
+// Rumble activates the platform HID controller's motors. It is a no-op when
+// that source is unavailable.
+func (s *InputService) Rumble(left, right float64, duration time.Duration) error {
+	if DisableHIDInput {
+		return nil
+	}
+	return s.platform.rumble(left, right, duration)
 }
 
 func selectInputPad(pads []gamepad.Pad, connectedName string, lastID int) (gamepad.Pad, bool) {

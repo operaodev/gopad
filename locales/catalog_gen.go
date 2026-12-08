@@ -151,6 +151,7 @@ const (
 	textConfigRight
 	textConfigShock
 	textConfigIntensity
+	textConfigVibrateAll
 	textConfigShutdown
 	textConfigShutdownOff
 	textConfigSelectSource
@@ -348,6 +349,7 @@ var keyOfText = [numTexts]string{
 	"configRight",
 	"configShock",
 	"configIntensity",
+	"configVibrateAll",
 	"configShutdown",
 	"configShutdownOff",
 	"configSelectSource",
@@ -543,6 +545,7 @@ var textsEn = i18n.NewTexts(""+
 	"Right"+
 	"Shock"+
 	"Intensity"+
+	"Vibrate all"+
 	"Auto-off"+
 	"Never"+
 	"Select a button"+
@@ -735,6 +738,7 @@ var textsEn = i18n.NewTexts(""+
 		5,
 		5,
 		9,
+		11,
 		8,
 		5,
 		15,
@@ -930,6 +934,7 @@ var textsEs = i18n.NewTexts(""+
 	"Derecho"+
 	"Shock"+
 	"Intensidad"+
+	"Vibrar todo"+
 	"Apagado automático"+
 	"Nunca"+
 	"Selecciona un botón"+
@@ -1122,6 +1127,7 @@ var textsEs = i18n.NewTexts(""+
 		7,
 		5,
 		10,
+		11,
 		19,
 		5,
 		20,
@@ -1901,6 +1907,13 @@ func ConfigIntensity(cx *core.Scope) string { return For(cx).ConfigIntensity() }
 
 // ConfigIntensity is the package's ConfigIntensity in the language of msgs.
 func (msgs Messages) ConfigIntensity() string { return msgs.text(textConfigIntensity) }
+
+// ConfigVibrateAll says "Vibrate all"
+// in the language the app shows under cx.
+func ConfigVibrateAll(cx *core.Scope) string { return For(cx).ConfigVibrateAll() }
+
+// ConfigVibrateAll is the package's ConfigVibrateAll in the language of msgs.
+func (msgs Messages) ConfigVibrateAll() string { return msgs.text(textConfigVibrateAll) }
 
 // ConfigShutdown says "Auto-off"
 // in the language the app shows under cx.

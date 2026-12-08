@@ -24,7 +24,7 @@ type stickInputState struct {
 // analogScreen reports whether the open screen shows live analog input.
 func (m *appModel) analogScreen() bool {
 	switch m.screen.Get() {
-	case screenConfigureJoysticks, screenConfigureTriggers:
+	case screenConfigureJoysticks, screenConfigureTriggers, screenConfigureVibration:
 		return true
 	default:
 		return false

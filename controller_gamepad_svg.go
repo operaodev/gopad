@@ -69,18 +69,30 @@ func loadGamepadArtSets() map[string]*gamepadArtSet {
 	return sets
 }
 
-func drawGamepadSVGController(d *core.Drawing, size core.Size, state controllerPreviewState, layout controllerLayout, palette controllerPreviewPalette) {
-	set := gamepadArtSets["xbox"]
+func gamepadArtSetFor(layout controllerLayout) *gamepadArtSet {
 	if layout == controllerLayoutNintendo {
-		set = gamepadArtSets["switch"]
+		return gamepadArtSets["switch"]
 	}
-	if set == nil || set.base == nil || size.Width <= 0 || size.Height <= 0 || set.width <= 0 || set.height <= 0 {
-		return
+	return gamepadArtSets["xbox"]
+}
+
+func gamepadArtScale(set *gamepadArtSet, size core.Size) float32 {
+	if set == nil || set.width <= 0 || set.height <= 0 || size.Width <= 0 || size.Height <= 0 {
+		return 0
 	}
 	scale := float32(size.Width) / set.width
 	if heightScale := float32(size.Height) / set.height; heightScale < scale {
 		scale = heightScale
 	}
+	return scale
+}
+
+func drawGamepadSVGController(d *core.Drawing, size core.Size, state controllerPreviewState, layout controllerLayout, palette controllerPreviewPalette) {
+	set := gamepadArtSetFor(layout)
+	if set == nil || set.base == nil {
+		return
+	}
+	scale := gamepadArtScale(set, size)
 	if scale <= 0 {
 		return
 	}

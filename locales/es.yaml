@@ -72,6 +72,7 @@ configLeft: Izquierdo
 configRight: Derecho
 configShock: Shock
 configIntensity: Intensidad
+configVibrateAll: Vibrar todo
 configShutdown: Apagado automático
 configShutdownOff: Nunca
 configSelectSource: Selecciona un botón

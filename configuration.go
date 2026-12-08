@@ -30,7 +30,7 @@ func (m *appModel) openControllerConfigurationScreen(screen appScreen) {
 	m.stopScanning()
 	m.stopControllerPreview()
 	m.screen.Set(screen)
-	if screen == screenConfigureJoysticks || screen == screenConfigureTriggers {
+	if screen == screenConfigureJoysticks || screen == screenConfigureTriggers || screen == screenConfigureVibration {
 		m.cx.Post(m.startStickTracking)
 	} else {
 		m.stopStickTracking()
@@ -140,63 +140,93 @@ func (m *appModel) controllerConfigurationButton(testID, labelTestID string, ico
 }
 
 func (m *appModel) controllerConfigurationScreen() core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
-		state := m.configuration()
-		section := m.configurationSectionForScreen()
+	const (
+		screenID    = "controller-config-screen"
+		screenClass = "flex min-h-0 flex-1 flex-col"
+		backID      = "controller-config-back"
+		titleID     = "controller-config-title"
+	)
+	return core.View{
+		TestID: screenID,
+		Class:  screenClass,
+		Children: []core.Node{
+			core.Scroll{
+				TestID: "controller-config-scroll",
+				Class:  scrollFillClass,
+				Children: []core.Node{
+					core.View{
+						Class: pageContentFullClass,
+						Children: []core.Node{
+							m.pageHeader(pageHeader{
+								backTestID:  backID,
+								back:        m.openGamepad,
+								titleTestID: titleID,
+								title:       m.controllerConfigurationTitle,
+								subtitle: func() string {
+									return locales.ControllerConfigurationSubtitle(m.cx)
+								},
+							}),
+							core.Dynamic(func(*core.Scope) core.Node {
+								return m.controllerConfigurationEditor()
+							}),
+						},
+					},
+				},
+			},
+			core.Dynamic(func(*core.Scope) core.Node {
+				state := m.configuration()
+				if !state.Loaded {
+					return core.Group(nil)
+				}
+				return m.configurationFooter(state, m.configurationSectionForScreen())
+			}),
+		},
+	}
+}
 
-		var editor core.Node
-		switch {
-		case state.Loading:
-			editor = m.configurationLoadingCard(locales.ConfigLoading(m.cx))
-		case !state.Loaded:
-			if state.Error != "" {
-				editor = core.View{Class: "flex flex-col gap-3", Children: []core.Node{
+// controllerConfigurationEditor rebuilds only the section editor, leaving the
+// surrounding scroll view in place so its offset survives every adjustment.
+func (m *appModel) controllerConfigurationEditor() core.Node {
+	state := m.configuration()
+	section := m.configurationSectionForScreen()
+
+	switch {
+	case state.Loading:
+		return m.configurationLoadingCard(locales.ConfigLoading(m.cx))
+	case !state.Loaded:
+		if state.Error != "" {
+			return core.View{
+				Class: "flex flex-col gap-3",
+				Children: []core.Node{
 					m.configurationLoadingCard(locales.ConfigUnavailable(m.cx) + " " + state.Error),
-					core.View{Class: "flex justify-end", Children: []core.Node{
-						m.configActionButton("config-retry", locales.ConfigRetry(m.cx), false, false, m.ensureControllerConfiguration),
-					}},
-				}}
-			} else {
-				editor = m.configurationLoadingCard(locales.ConfigLoading(m.cx))
-			}
-		default:
-			switch section {
-			case configButtons:
-				editor = m.buttonsEditor(state)
-			case configTriggers:
-				editor = m.triggersEditor(state)
-			case configMotors:
-				editor = m.vibrationEditor(state)
-			case configTurbo:
-				editor = m.turboEditor(state)
-			case configLights:
-				editor = m.lightsEditor(state)
-			case configMacros:
-				editor = m.macrosEditor(state)
-			default:
-				editor = m.sticksEditor(state)
+					core.View{
+						Class: "flex justify-end",
+						Children: []core.Node{
+							m.configActionButton("config-retry", locales.ConfigRetry(m.cx), false, false, m.ensureControllerConfiguration),
+						},
+					},
+				},
 			}
 		}
+		return m.configurationLoadingCard(locales.ConfigLoading(m.cx))
+	}
 
-		children := []core.Node{
-			core.Scroll{Class: scrollFillClass, Children: []core.Node{
-				core.View{Class: pageContentFullClass, Children: []core.Node{
-					m.pageHeader(pageHeader{
-						backTestID:  "controller-config-back",
-						back:        m.openGamepad,
-						titleTestID: "controller-config-title",
-						title:       m.controllerConfigurationTitle,
-						subtitle:    func() string { return locales.ControllerConfigurationSubtitle(m.cx) },
-					}),
-					editor,
-				}},
-			}},
-		}
-		if state.Loaded {
-			children = append(children, m.configurationFooter(state, section))
-		}
-		return core.View{TestID: "controller-config-screen", Class: "flex min-h-0 flex-1 flex-col", Children: children}
-	})
+	switch section {
+	case configButtons:
+		return m.buttonsEditor(state)
+	case configTriggers:
+		return m.triggersEditor(state)
+	case configMotors:
+		return m.vibrationEditor(state)
+	case configTurbo:
+		return m.turboEditor(state)
+	case configLights:
+		return m.lightsEditor(state)
+	case configMacros:
+		return m.macrosEditor(state)
+	default:
+		return m.sticksEditor(state)
+	}
 }
 
 func (m *appModel) controllerConfigurationTitle() string {

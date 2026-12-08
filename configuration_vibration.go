@@ -198,7 +198,7 @@ func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, 
 	const (
 		gaugeClass = "flex size-24 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg"
 		valueClass = "text-sm font-bold"
-		labelClass = "max-w-[84px] text-center text-[9px] font-semibold leading-tight " + textMutedClass
+		labelClass = "max-w-[84px] text-center text-[9px] font-semibold leading-tight"
 	)
 	percent := configPercent(raw)
 	fill := m.vibrationFill()
@@ -216,14 +216,27 @@ func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, 
 				TranslateXPercent: -50,
 				TranslateYPercent: -50,
 			},
-			Background:  fill.Faded(float32(0.08 + level*0.30)),
+			Background:  fill.Faded(0.05),
 			BorderColor: accent.Faded(float32(0.30 + level*0.70)),
+			Overflow:    core.Hidden,
 		},
 		Label: label + " " + percentFormat(percent),
 		OnPress: func(core.PressEvent) {
 			m.previewRumble(low, high)
 		},
 		Children: []core.Node{
+			core.View{
+				Style: core.Style{
+					Position:    core.Absolute,
+					Left:        core.Pct(0),
+					Right:       core.Pct(0),
+					Bottom:      core.Pct(0),
+					Height:      core.Pct(float32(percent)),
+					Background:  fill.Faded(float32(0.18 + level*0.14)),
+					Borders:     core.Edges{Top: 1},
+					BorderColor: accent.Faded(0.75),
+				},
+			},
 			core.Icon{
 				Class: "size-6",
 				SVG:   lucide.Engine(),
@@ -239,7 +252,10 @@ func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, 
 				ContentFunc: func() string { return percentFormat(percent) },
 			},
 			core.Text{
-				Class:       labelClass,
+				Class: labelClass,
+				Style: core.Style{
+					Color: palette.Text,
+				},
 				ContentFunc: func() string { return label },
 			},
 		},

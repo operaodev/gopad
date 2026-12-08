@@ -4,6 +4,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
+	"github.com/operaodev/gopad/ui/screens"
+	configui "github.com/operaodev/gopad/ui/screens/configuration"
 )
 
 // configuringController reports whether the sidebar shows controller options.
@@ -29,19 +31,21 @@ func (m *appModel) openControllerConfigurationScreen(screen appScreen) {
 	}
 	m.stopScanning()
 	m.stopControllerPreview()
+	m.configuration.StopButtonCapture()
 	m.screen.Set(screen)
 	if screen == screenConfigureJoysticks || screen == screenConfigureTriggers || screen == screenConfigureVibration {
-		m.cx.Post(m.startStickTracking)
+		m.cx.Post(m.configuration.StartStickTracking)
 	} else {
-		m.stopStickTracking()
+		m.configuration.StopStickTracking()
 	}
-	m.updateConfiguration(func(state *configurationState) {
+	m.configuration.Update(func(state *configui.State) {
 		state.Message = ""
 		state.Error = ""
 		state.PickingButton = -1
-		state.PickingGlobal = -1
+		state.PickingList = false
+		state.EditingMacroStep = -1
 	})
-	m.ensureControllerConfiguration()
+	m.configuration.Ensure()
 }
 
 func (m *appModel) controllerConfigurationSidebar() core.Node {
@@ -74,6 +78,13 @@ func (m *appModel) controllerConfigurationSidebar() core.Node {
 	return core.View{
 		TestID: testID,
 		Class:  class,
+		StyleFunc: func() core.Style {
+			width := core.Pt(224)
+			if m.sidebarNarrow() {
+				width = core.Pt(56)
+			}
+			return core.Style{Width: width}
+		},
 		Children: []core.Node{
 			m.controllerConfigurationButton(
 				joysticksTriggerID,
@@ -129,103 +140,64 @@ func (m *appModel) controllerConfigurationSidebar() core.Node {
 }
 
 func (m *appModel) controllerConfigurationButton(testID, labelTestID string, icon func() *core.SVG, label func(*core.Scope) string, screen appScreen) core.Node {
-	return m.sidebarItemExpanded(
+	return m.sidebarItemHighlightExpanded(
 		testID,
 		icon,
 		func() string { return label(m.cx) },
 		labelTestID,
 		func() bool { return m.screen.Get() == screen },
+		func() bool { return m.screen.Get() == screen },
+		func() bool { return !m.sidebarNarrow() },
 		func() { m.openControllerConfigurationScreen(screen) },
 	)
 }
 
 func (m *appModel) controllerConfigurationScreen() core.Node {
 	const (
-		screenID    = "controller-config-screen"
-		screenClass = "flex min-h-0 flex-1 flex-col"
-		backID      = "controller-config-back"
-		titleID     = "controller-config-title"
+		screenID = "controller-config-screen"
+		scrollID = "controller-config-scroll"
+		backID   = "controller-config-back"
+		titleID  = "controller-config-title"
 	)
-	return core.View{
-		TestID: screenID,
-		Class:  screenClass,
-		Children: []core.Node{
-			core.Scroll{
-				TestID: "controller-config-scroll",
-				Class:  scrollFillClass,
-				Children: []core.Node{
-					core.View{
-						Class: pageContentFullClass,
-						Children: []core.Node{
-							m.pageHeader(pageHeader{
-								backTestID:  backID,
-								back:        m.openGamepad,
-								titleTestID: titleID,
-								title:       m.controllerConfigurationTitle,
-								subtitle: func() string {
-									return locales.ControllerConfigurationSubtitle(m.cx)
-								},
-							}),
-							core.Dynamic(func(*core.Scope) core.Node {
-								return m.controllerConfigurationEditor()
-							}),
-						},
-					},
-				},
-			},
-			core.Dynamic(func(*core.Scope) core.Node {
-				state := m.configuration()
-				if !state.Loaded {
-					return core.Group(nil)
-				}
-				return m.configurationFooter(state, m.configurationSectionForScreen())
-			}),
-		},
-	}
+	return screens.Configuration(screens.ConfigurationProps{
+		ScreenTestID: screenID,
+		ScrollTestID: scrollID,
+		BackTestID:   backID,
+		BackLabel:    locales.Back(m.cx),
+		OnBack:       m.openGamepad,
+		TitleTestID:  titleID,
+		Title:        m.controllerConfigurationTitle(),
+		Subtitle:     locales.ControllerConfigurationSubtitle(m.cx),
+		Editor: core.Dynamic(func(*core.Scope) core.Node {
+			return m.configuration.Editor(m.configurationSection())
+		}),
+		Footer: core.Dynamic(func(*core.Scope) core.Node {
+			state := m.configuration.Configuration()
+			if !state.Loaded {
+				return core.Group(nil)
+			}
+			return m.configuration.Footer(state, m.configurationSection())
+		}),
+	})
 }
 
-// controllerConfigurationEditor rebuilds only the section editor, leaving the
-// surrounding scroll view in place so its offset survives every adjustment.
-func (m *appModel) controllerConfigurationEditor() core.Node {
-	state := m.configuration()
-	section := m.configurationSectionForScreen()
-
-	switch {
-	case state.Loading:
-		return m.configurationLoadingCard(locales.ConfigLoading(m.cx))
-	case !state.Loaded:
-		if state.Error != "" {
-			return core.View{
-				Class: "flex flex-col gap-3",
-				Children: []core.Node{
-					m.configurationLoadingCard(locales.ConfigUnavailable(m.cx) + " " + state.Error),
-					core.View{
-						Class: "flex justify-end",
-						Children: []core.Node{
-							m.configActionButton("config-retry", locales.ConfigRetry(m.cx), false, false, m.ensureControllerConfiguration),
-						},
-					},
-				},
-			}
-		}
-		return m.configurationLoadingCard(locales.ConfigLoading(m.cx))
-	}
-
-	switch section {
-	case configButtons:
-		return m.buttonsEditor(state)
-	case configTriggers:
-		return m.triggersEditor(state)
-	case configMotors:
-		return m.vibrationEditor(state)
-	case configTurbo:
-		return m.turboEditor(state)
-	case configLights:
-		return m.lightsEditor(state)
-	case configMacros:
-		return m.macrosEditor(state)
+// configurationSection maps the open screen to the editor section.
+func (m *appModel) configurationSection() configui.Section {
+	switch m.screen.Get() {
+	case screenConfigureButtons:
+		return configui.SectionButtons
+	case screenConfigureTriggers:
+		return configui.SectionTriggers
+	case screenConfigureVibration:
+		return configui.SectionMotors
+	case screenConfigureTurbo:
+		return configui.SectionTurbo
+	case screenConfigureLights:
+		return configui.SectionLights
+	case screenConfigureMacros:
+		return configui.SectionMacros
 	default:
-		return m.sticksEditor(state)
+		return configui.SectionSticks
 	}
 }
 

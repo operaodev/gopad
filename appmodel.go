@@ -12,6 +12,7 @@ import (
 	localstorage "github.com/operaodev/gopad/internal/infrastructure/storage"
 	"github.com/operaodev/gopad/locales"
 	"github.com/operaodev/gopad/services"
+	configui "github.com/operaodev/gopad/ui/screens/configuration"
 )
 
 // deviceConnector is the part of services.DeviceService the app uses, so
@@ -114,16 +115,7 @@ type appModel struct {
 	firmwareError       *core.Signal[string]
 	capabilitiesToken   uint64
 
-	configurationSignal *core.Signal[*configurationState]
-	configurationToken  uint64
-	sliderEpoch         uint64
-	sliderVersions      map[string]uint64
-	sliderTimers        map[string]*time.Timer
-
-	stickInput  *core.Signal[stickInputState]
-	stickStop   func()
-	stickGameID int
-	stickEpoch  uint64
+	configuration *configui.Model
 
 	controllerInput  *core.Signal[controllerPreviewState]
 	controllerStop   func()
@@ -180,9 +172,6 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		firmware:            core.NewSignal[*services.FirmwareStatus](cx, nil),
 		firmwareLoading:     core.NewSignal(cx, false),
 		firmwareError:       core.NewSignal(cx, ""),
-		configurationSignal: core.NewSignal(cx, newConfigurationState()),
-		stickInput:          core.NewSignal(cx, stickInputState{}),
-		stickGameID:         -1,
 		controllerInput:     core.NewSignal(cx, controllerPreviewState{}),
 		controllerGameID:    -1,
 		gyroOpen:            core.NewSignal(cx, false),
@@ -191,6 +180,18 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		gamepadInfoStatus:   core.NewSignal(cx, gamepadInfoNone),
 		gamepadEditing:      core.NewSignal(cx, false),
 	}
+
+	state := core.NewSignal(cx, configui.NewState())
+	m.configuration = configui.NewModel(configui.ModelProps{
+		CX:           cx,
+		State:        state,
+		Protocol:     func() services.ProtocolSession { return m.protocol },
+		DeviceName:   func() string { return deviceName(m.connected.Get()) },
+		Input:        m.input,
+		Capabilities: m.controllerCapabilities,
+		Layout:       m.displayControllerLayout,
+		Section:      m.configurationSection,
+	})
 
 	service.SetOnDevicesChanged(func(list []services.Device) {
 		snapshot := append([]services.Device(nil), list...)
@@ -249,9 +250,8 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		})
 	})
 	cx.Cleanup(func() {
-		m.stopStickTracking()
+		m.configuration.StopTracking()
 		m.stopControllerPreview()
-		m.stopSliderCommits()
 		m.resetCapabilities()
 		m.input.Close()
 		_ = service.Close()
@@ -302,7 +302,7 @@ func (m *appModel) stopScanning() {
 // reads what it supports without blocking the UI.
 func (m *appModel) loadCapabilities() {
 	m.closeProtocol()
-	m.resetControllerConfiguration()
+	m.configuration.Reset()
 	m.capabilitiesToken++
 	token := m.capabilitiesToken
 	m.capabilities.Set(&services.ControllerCapabilities{})
@@ -346,7 +346,7 @@ func (m *appModel) loadCapabilities() {
 			m.capabilities.Set(caps)
 			m.loadFirmware(session, token)
 			if m.configuringController() || m.inGamepadSection() {
-				m.ensureControllerConfiguration()
+				m.configuration.Ensure()
 			}
 		})
 	}()
@@ -378,9 +378,9 @@ func (m *appModel) loadFirmware(session services.ProtocolSession, token uint64) 
 // feature state.
 func (m *appModel) resetCapabilities() {
 	m.capabilitiesToken++
-	m.stopStickTracking()
+	m.configuration.StopStickTracking()
 	m.stopControllerPreview()
-	m.resetControllerConfiguration()
+	m.configuration.Reset()
 	m.closeProtocol()
 	m.capabilities.Set(&services.ControllerCapabilities{})
 	m.capabilitiesLoading.Set(false)
@@ -414,7 +414,7 @@ func (m *appModel) resumeScanning() {
 
 // openGamepad shows the gamepad status screen.
 func (m *appModel) openGamepad() {
-	m.stopStickTracking()
+	m.configuration.StopStickTracking()
 	m.stopControllerPreview()
 	m.stopScanning()
 	m.screen.Set(screenGamepad)
@@ -435,7 +435,7 @@ func (m *appModel) prefetchGamepadData() {
 	if m.protocol == nil && !m.capabilitiesLoading.Get() {
 		m.loadCapabilities()
 	}
-	m.ensureControllerConfiguration()
+	m.configuration.Ensure()
 }
 
 // inGamepadSection reports whether the current screen belongs to Gamepad.

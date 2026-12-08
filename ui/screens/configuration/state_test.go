@@ -1,4 +1,4 @@
-package main
+package configuration
 
 import (
 	"testing"
@@ -25,7 +25,7 @@ func TestCompactMacroKeepsPausesOnlyBeforeButtons(t *testing.T) {
 }
 
 func TestNormalizeMacroDurationsRepairsLegacyBigEndian(t *testing.T) {
-	snapshot := configurationSnapshot{Macros: map[int]services.Macro{0: {
+	snapshot := Snapshot{Macros: map[int]services.Macro{0: {
 		Steps: []services.MacroStep{
 			{Duration: 5120 * time.Millisecond, Pause: 10240 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
 			{Duration: 5120 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},

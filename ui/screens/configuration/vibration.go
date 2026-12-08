@@ -1,4 +1,4 @@
-package main
+package configuration
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 	"github.com/operaodev/gopad/services"
 )
 
-func (m *appModel) vibrationEditor(state *configurationState) core.Node {
+func (m *Model) vibrationEditor(state *State) core.Node {
 	const (
 		editorID      = "config-vibration-editor"
 		editorClass   = "grid grid-cols-1 gap-4 md:grid-cols-2"
@@ -21,7 +21,7 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 	)
 	motor := state.Draft.Motors
 	setLevel := func(which string, percent float64) {
-		m.updateConfigurationDraft(func(snapshot *configurationSnapshot) {
+		m.UpdateDraft(func(snapshot *Snapshot) {
 			value := configRaw(percent)
 			switch which {
 			case "left":
@@ -52,7 +52,7 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 		Class:  editorClass,
 		Children: []core.Node{
 			m.configCard(
-				locales.ControllerConfigurationVibration(m.cx),
+				locales.CapabilitiesMotors(m.cx),
 				"",
 				core.View{
 					Class: "flex flex-1 items-center justify-center",
@@ -109,14 +109,14 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 						),
 					),
 					m.configCard(
-						locales.ConfigShutdown(m.cx),
+						locales.ConfigTimer(m.cx),
 						"",
 						m.configSwitch(
 							"config-vibration-shutdown-never",
 							locales.ConfigShutdownOff(m.cx),
 							shutdownInfinite,
 							func(value bool) {
-								m.updateConfigurationDraft(func(snapshot *configurationSnapshot) {
+								m.UpdateDraft(func(snapshot *Snapshot) {
 									if value {
 										snapshot.Motors.SetShutdownInfinite()
 										return
@@ -134,7 +134,7 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 							30,
 							shutdownLabel,
 							func(value float64) {
-								m.updateConfigurationDraft(func(snapshot *configurationSnapshot) {
+								m.UpdateDraft(func(snapshot *Snapshot) {
 									_ = snapshot.Motors.SetShutdownAfter(time.Duration(value) * time.Second)
 								})
 							},
@@ -148,7 +148,7 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 
 // vibrationStage places the four motor gauges around the centered all-motors
 // button.
-func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
+func (m *Model) vibrationStage(motor services.MotorConfig) core.Node {
 	const stageClass = "relative h-80 w-full"
 	return core.View{
 		Class: stageClass,
@@ -194,7 +194,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 	}
 }
 
-func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, topPct float64, low, high float64) core.Node {
+func (m *Model) vibrationMotorButton(testID, label string, raw int, leftPct, topPct float64, low, high float64) core.Node {
 	const (
 		gaugeClass = "flex size-24 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg"
 		valueClass = "text-sm font-bold"
@@ -262,7 +262,7 @@ func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, 
 	}
 }
 
-func (m *appModel) vibrationAllButton(motor services.MotorConfig) core.Node {
+func (m *Model) vibrationAllButton(motor services.MotorConfig) core.Node {
 	const (
 		buttonClass = "flex size-12 items-center justify-center rounded-full border border-selection-border bg-accent-fill text-accent-ink shadow-lg"
 		iconClass   = "size-6"
@@ -294,7 +294,7 @@ func (m *appModel) vibrationAllButton(motor services.MotorConfig) core.Node {
 	}
 }
 
-func (m *appModel) vibrationFill() core.Color {
+func (m *Model) vibrationFill() core.Color {
 	palette := m.cx.Palette()
 	if fill, ok := palette.Colors["accent-fill"]; ok {
 		return fill
@@ -302,7 +302,7 @@ func (m *appModel) vibrationFill() core.Color {
 	return palette.Accent
 }
 
-func (m *appModel) previewRumble(left, right float64) {
+func (m *Model) previewRumble(left, right float64) {
 	left = clampUnit(left)
 	right = clampUnit(right)
 	if m.input.HasHIDRumble() {
@@ -311,7 +311,7 @@ func (m *appModel) previewRumble(left, right float64) {
 		}()
 		return
 	}
-	for _, pad := range m.input.Pads(m.cx, deviceName(m.connected.Get())) {
+	for _, pad := range m.input.Pads(m.cx, m.deviceName()) {
 		if !pad.CanRumble {
 			continue
 		}

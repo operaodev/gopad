@@ -1,4 +1,4 @@
-package main
+package configuration
 
 import (
 	"fmt"
@@ -11,9 +11,10 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/operaodev/gopad/locales"
 	"github.com/operaodev/gopad/services"
+	"github.com/operaodev/gopad/ui/icons"
 )
 
-func (m *appModel) configurationFooter(state *configurationState, section configSection) core.Node {
+func (m *Model) Footer(state *State, section Section) core.Node {
 	const (
 		footerID    = "config-footer"
 		resetID     = "config-reset"
@@ -21,8 +22,8 @@ func (m *appModel) configurationFooter(state *configurationState, section config
 		innerClass  = "mx-auto flex w-full max-w-6xl items-center justify-end gap-3"
 		statusClass = "mr-auto text-sm "
 	)
-	dirty := m.configurationDirty(section)
-	valid := m.configurationValid(section)
+	dirty := m.Dirty(section)
+	valid := m.Valid(section)
 	status := ""
 	statusColor := textMutedClass
 	switch {
@@ -51,15 +52,15 @@ func (m *appModel) configurationFooter(state *configurationState, section config
 						Class:       statusClass + statusColor,
 						ContentFunc: func() string { return status },
 					},
-					m.configActionButton(resetID, locales.ConfigReset(m.cx), false, !dirty || state.Saving, m.resetConfigurationSection),
-					m.configActionButton(saveID, locales.ConfigSave(m.cx), true, !dirty || !valid || state.Saving, m.saveControllerConfiguration),
+					m.configActionButton(resetID, locales.ConfigReset(m.cx), false, !dirty || state.Saving, func() { m.ResetSection(section) }),
+					m.configActionButton(saveID, locales.ConfigSave(m.cx), true, !dirty || !valid || state.Saving, func() { m.Save(section) }),
 				},
 			},
 		},
 	}
 }
 
-func (m *appModel) configActionButton(testID, label string, primary, disabled bool, press func()) core.Node {
+func (m *Model) configActionButton(testID, label string, primary, disabled bool, press func()) core.Node {
 	class := configActionClass
 	if primary {
 		class = configActionPrimaryClass
@@ -87,7 +88,7 @@ func (m *appModel) configActionButton(testID, label string, primary, disabled bo
 
 // configAnalogCard is configCard with its heading centered, as the analog
 // editors place their stick or trigger under it.
-func (m *appModel) configAnalogCard(title, subtitle string, children ...core.Node) core.Node {
+func (m *Model) configAnalogCard(title, subtitle string, children ...core.Node) core.Node {
 	const (
 		cardClass   = panelClass + " flex flex-col gap-4 p-4 md:p-5"
 		headerClass = "flex flex-col items-center gap-1 text-center"
@@ -117,7 +118,7 @@ func (m *appModel) configAnalogCard(title, subtitle string, children ...core.Nod
 	}
 }
 
-func (m *appModel) configCard(title, subtitle string, children ...core.Node) core.Node {
+func (m *Model) configCard(title, subtitle string, children ...core.Node) core.Node {
 	const (
 		cardClass   = panelClass + " flex flex-col gap-4 p-4 md:p-5"
 		headerClass = "flex flex-col gap-1"
@@ -147,7 +148,7 @@ func (m *appModel) configCard(title, subtitle string, children ...core.Node) cor
 	}
 }
 
-func (m *appModel) configSlider(testID, label string, value float64, min, max, step float64, format func(float64) string, onChange func(float64)) core.Node {
+func (m *Model) configSlider(testID, label string, value float64, min, max, step float64, format func(float64) string, onChange func(float64)) core.Node {
 	const (
 		rootClass   = "flex flex-col gap-2"
 		headerClass = "flex items-center justify-between gap-3"
@@ -192,7 +193,7 @@ func (m *appModel) configSlider(testID, label string, value float64, min, max, s
 // configRangeSlider edits a low/high pair on one track, as KeyLinker does for
 // a stick's or trigger's effective range. Low maps to Center and high maps to
 // 100 - Range.
-func (m *appModel) configRangeSlider(testID string, low, high float64, format func(float64) string, onChange func(low, high float64)) core.Node {
+func (m *Model) configRangeSlider(testID string, low, high float64, format func(float64) string, onChange func(low, high float64)) core.Node {
 	const (
 		rootClass   = "flex flex-col gap-2"
 		headerClass = "flex items-center justify-between gap-3"
@@ -271,7 +272,7 @@ type configRangeValue struct {
 // scheduleSliderCommit applies a slider's value after the gesture settles. The
 // slider's local signal keeps dragging smooth; updating the whole editor on
 // every pointer move would remount the slider and cancel the drag.
-func (m *appModel) scheduleSliderCommit(key string, apply func()) {
+func (m *Model) scheduleSliderCommit(key string, apply func()) {
 	if m.sliderVersions == nil {
 		m.sliderVersions = map[string]uint64{}
 	}
@@ -296,7 +297,7 @@ func (m *appModel) scheduleSliderCommit(key string, apply func()) {
 	})
 }
 
-func (m *appModel) stopSliderCommits() {
+func (m *Model) stopSliderCommits() {
 	m.sliderEpoch++
 	for key, timer := range m.sliderTimers {
 		timer.Stop()
@@ -305,7 +306,7 @@ func (m *appModel) stopSliderCommits() {
 	clear(m.sliderVersions)
 }
 
-func (m *appModel) configSwitch(testID, label string, value bool, onChange func(bool)) core.Node {
+func (m *Model) configSwitch(testID, label string, value bool, onChange func(bool)) core.Node {
 	const (
 		rowClass   = "flex items-center justify-between gap-3 " + fieldRowClass + " px-3 py-2"
 		trackBase  = "flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors "
@@ -353,7 +354,7 @@ func (m *appModel) configSwitch(testID, label string, value bool, onChange func(
 	}
 }
 
-func (m *appModel) configCircle(testID, label string, selected bool, press func()) core.Node {
+func (m *Model) configCircle(testID, label string, selected bool, press func()) core.Node {
 	const (
 		baseClass     = "flex size-14 shrink-0 flex-col items-center justify-center rounded-full border text-xs font-semibold "
 		selectedClass = "flex size-14 shrink-0 flex-col items-center justify-center rounded-full border text-xs font-semibold "
@@ -379,7 +380,7 @@ func (m *appModel) configCircle(testID, label string, selected bool, press func(
 	}
 }
 
-func (m *appModel) configMiniButton(testID, label string, press func()) core.Node {
+func (m *Model) configMiniButton(testID, label string, press func()) core.Node {
 	return base.Button{
 		TestID: testID,
 		Class:  chipClass,
@@ -395,7 +396,7 @@ func (m *appModel) configMiniButton(testID, label string, press func()) core.Nod
 	}
 }
 
-func (m *appModel) configIconButton(testID, label string, icon *core.SVG, press func()) core.Node {
+func (m *Model) configIconButton(testID, label string, icon *core.SVG, press func()) core.Node {
 	const iconClass = "size-4"
 	return base.Button{
 		TestID: testID,
@@ -413,7 +414,7 @@ func (m *appModel) configIconButton(testID, label string, icon *core.SVG, press 
 	}
 }
 
-func (m *appModel) configKeyPalette(prefix string, keys []services.KeyCode, current services.KeyCode, onPick func(services.KeyCode)) core.Node {
+func (m *Model) configKeyPalette(prefix string, keys []services.KeyCode, current services.KeyCode, onPick func(services.KeyCode)) core.Node {
 	const paletteClass = "flex flex-wrap gap-2"
 	children := make([]core.Node, 0, len(keys))
 	for _, key := range keys {
@@ -432,7 +433,7 @@ func (m *appModel) configKeyPalette(prefix string, keys []services.KeyCode, curr
 	}
 }
 
-func (m *appModel) configKeyButton(testID, label string, key services.KeyCode, selected bool, press func()) core.Node {
+func (m *Model) configKeyButton(testID, label string, key services.KeyCode, selected bool, press func()) core.Node {
 	const (
 		baseClass     = "flex size-11 items-center justify-center rounded-full px-1 text-[11px] font-semibold " + optionSurfaceClass
 		selectedClass = "flex size-11 items-center justify-center rounded-full px-1 text-[11px] font-bold " + accentFillClass + " " + textOnAccentClass + " " + selectedRing3Class
@@ -444,7 +445,7 @@ func (m *appModel) configKeyButton(testID, label string, key services.KeyCode, s
 		class = selectedClass
 	}
 	var children []core.Node
-	if icon := controllerSourceIcon(key); icon != nil {
+	if icon := icons.ControllerSource(key); icon != nil {
 		children = append(children, core.Icon{
 			Class: iconClass,
 			SVG:   icon,
@@ -466,7 +467,7 @@ func (m *appModel) configKeyButton(testID, label string, key services.KeyCode, s
 	}
 }
 
-func (m *appModel) configSectionHeading(icon *core.SVG, title, detail string) core.Node {
+func (m *Model) configSectionHeading(icon *core.SVG, title, detail string) core.Node {
 	const (
 		rootClass    = "flex items-center gap-3"
 		iconBoxClass = "flex size-10 items-center justify-center rounded-full " + accentSoftClass + " " + textAccentClass
@@ -502,7 +503,7 @@ func (m *appModel) configSectionHeading(icon *core.SVG, title, detail string) co
 	}
 }
 
-func (m *appModel) configurationLoadingCard(message string) core.Node {
+func (m *Model) loadingCard(message string) core.Node {
 	const (
 		cardClass = panelClass + " flex items-center gap-3 p-5"
 		iconClass = "size-5 " + textAccentClass

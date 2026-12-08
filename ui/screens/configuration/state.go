@@ -1,4 +1,4 @@
-package main
+package configuration
 
 import (
 	"context"
@@ -8,20 +8,20 @@ import (
 	"github.com/operaodev/gopad/services"
 )
 
-type configSection uint8
+type Section uint8
 
 const (
-	configSticks configSection = iota
-	configButtons
-	configTriggers
-	configMotors
-	configTurbo
-	configLights
-	configMacros
+	SectionSticks Section = iota
+	SectionButtons
+	SectionTriggers
+	SectionMotors
+	SectionTurbo
+	SectionLights
+	SectionMacros
 )
 
-// configurationSnapshot is one complete set of editable controller values.
-type configurationSnapshot struct {
+// Snapshot is one complete set of editable controller values.
+type Snapshot struct {
 	Buttons  services.ButtonMappings
 	Sticks   services.StickSettings
 	Triggers services.TriggerSettings
@@ -32,77 +32,61 @@ type configurationSnapshot struct {
 	Layout   services.MacroLayout
 }
 
-// configurationState holds the saved baseline and the editable draft.
-type configurationState struct {
+// State holds the saved baseline and the editable draft.
+type State struct {
 	Loading bool
 	Loaded  bool
 	Saving  bool
 	Error   string
 	Message string
 
-	Saved configurationSnapshot
-	Draft configurationSnapshot
+	Saved Snapshot
+	Draft Snapshot
 
 	SelectedMacro     int
 	SelectedMacroStep int
+	EditingMacroStep  int
 	SelectedLight     int
 	PickingButton     int
-	PickingGlobal     int
+	PickingList       bool
 }
 
-func newConfigurationState() *configurationState {
-	return &configurationState{
-		PickingButton: -1,
-		PickingGlobal: -1,
+func NewState() *State {
+	return &State{
+		PickingButton:    -1,
+		EditingMacroStep: -1,
 	}
 }
 
-func (m *appModel) configurationSectionForScreen() configSection {
-	switch m.screen.Get() {
-	case screenConfigureButtons:
-		return configButtons
-	case screenConfigureTriggers:
-		return configTriggers
-	case screenConfigureVibration:
-		return configMotors
-	case screenConfigureTurbo:
-		return configTurbo
-	case screenConfigureLights:
-		return configLights
-	case screenConfigureMacros:
-		return configMacros
-	default:
-		return configSticks
-	}
-}
-
-func (m *appModel) configuration() *configurationState {
-	state := m.configurationSignal.Get()
+// Configuration returns the editable state, creating an empty one when the
+// signal has not been seeded yet.
+func (m *Model) Configuration() *State {
+	state := m.state.Get()
 	if state == nil {
-		return newConfigurationState()
+		return NewState()
 	}
 	return state
 }
 
-// updateConfiguration clones the state before changing it so every reader sees
-// a new value and re-renders.
-func (m *appModel) updateConfiguration(change func(*configurationState)) {
-	state := *m.configuration()
-	state.Saved = cloneConfigurationSnapshot(state.Saved)
-	state.Draft = cloneConfigurationSnapshot(state.Draft)
+// Update clones the state before changing it so every reader sees a new value
+// and re-renders.
+func (m *Model) Update(change func(*State)) {
+	state := *m.Configuration()
+	state.Saved = cloneSnapshot(state.Saved)
+	state.Draft = cloneSnapshot(state.Draft)
 	change(&state)
-	m.configurationSignal.Set(&state)
+	m.state.Set(&state)
 }
 
-func (m *appModel) updateConfigurationDraft(change func(*configurationSnapshot)) {
-	m.updateConfiguration(func(state *configurationState) {
+func (m *Model) UpdateDraft(change func(*Snapshot)) {
+	m.Update(func(state *State) {
 		state.Message = ""
 		state.Error = ""
 		change(&state.Draft)
 	})
 }
 
-func cloneConfigurationSnapshot(in configurationSnapshot) configurationSnapshot {
+func cloneSnapshot(in Snapshot) Snapshot {
 	out := in
 	out.Buttons = cloneButtonMappings(in.Buttons)
 	out.Turbo = cloneTurboSettings(in.Turbo)
@@ -149,8 +133,8 @@ func cloneMacro(in services.Macro) services.Macro {
 	return out
 }
 
-func snapshotFromConfig(config *services.ControllerConfig, caps *services.ControllerCapabilities) configurationSnapshot {
-	snapshot := configurationSnapshot{}
+func snapshotFromConfig(config *services.ControllerConfig, caps *services.ControllerCapabilities) Snapshot {
+	snapshot := Snapshot{}
 	if config == nil {
 		config = &services.ControllerConfig{}
 	}
@@ -256,6 +240,11 @@ func macroName(slot int) string {
 	}
 }
 
+// DefaultMacroLayout is the firmware's default macro button order.
+func DefaultMacroLayout() services.MacroLayout {
+	return defaultMacroLayout()
+}
+
 func defaultMacroLayout() services.MacroLayout {
 	return services.MacroLayout{
 		services.KeyA, services.KeyB, services.KeyX, services.KeyY,
@@ -276,17 +265,17 @@ func newMacro(slot int, layout services.MacroLayout) services.Macro {
 	}
 }
 
-func (m *appModel) ensureControllerConfiguration() {
-	state := m.configuration()
-	if state.Loading || state.Loaded || m.protocol == nil {
+func (m *Model) Ensure() {
+	state := m.Configuration()
+	if state.Loading || state.Loaded || m.protocol() == nil {
 		return
 	}
 
 	m.configurationToken++
 	token := m.configurationToken
-	session := m.protocol
-	caps := m.controllerCapabilities()
-	m.updateConfiguration(func(state *configurationState) {
+	session := m.protocol()
+	caps := m.capabilities()
+	m.Update(func(state *State) {
 		state.Loading = true
 		state.Error = ""
 		state.Message = ""
@@ -301,26 +290,27 @@ func (m *appModel) ensureControllerConfiguration() {
 				return
 			}
 			if err != nil {
-				m.updateConfiguration(func(state *configurationState) {
+				m.Update(func(state *State) {
 					state.Loading = false
 					state.Error = err.Error()
 				})
 				return
 			}
 			snapshot := snapshotFromConfig(config, caps)
-			draft := cloneConfigurationSnapshot(snapshot)
+			draft := cloneSnapshot(snapshot)
 			normalizeMacroPauses(&draft)
-			m.updateConfiguration(func(state *configurationState) {
+			m.Update(func(state *State) {
 				state.Loading = false
 				state.Loaded = true
 				state.Error = ""
-				state.Saved = cloneConfigurationSnapshot(snapshot)
+				state.Saved = cloneSnapshot(snapshot)
 				state.Draft = draft
 				state.SelectedMacro = firstMacroSlot(snapshot.Macros)
 				state.SelectedMacroStep = 0
+				state.EditingMacroStep = -1
 				state.SelectedLight = 0
 				state.PickingButton = -1
-				state.PickingGlobal = -1
+				state.PickingList = false
 			})
 		})
 	}()
@@ -330,7 +320,7 @@ func (m *appModel) ensureControllerConfiguration() {
 // builds encoded durations big-endian, so a 20 ms step reads as 0x0400 ticks =
 // 5120 ms with the corrected little-endian parser. It also gives every button
 // event a release pause so the firmware lets go of the button.
-func normalizeMacroPauses(snapshot *configurationSnapshot) {
+func normalizeMacroPauses(snapshot *Snapshot) {
 	for slot, macro := range snapshot.Macros {
 		if macroHasLegacyDurations(macro) {
 			for i := range macro.Steps {
@@ -384,36 +374,28 @@ func firstMacroSlot(macros map[int]services.Macro) int {
 	return best
 }
 
-func (m *appModel) resetControllerConfiguration() {
+func (m *Model) Reset() {
 	m.configurationToken++
 	m.stopSliderCommits()
-	m.configurationSignal.Set(newConfigurationState())
+	m.state.Set(NewState())
 }
 
-func (m *appModel) controllerCapabilities() *services.ControllerCapabilities {
-	caps := m.capabilities.Get()
-	if caps == nil {
-		return &services.ControllerCapabilities{}
-	}
-	return caps
-}
-
-func (m *appModel) configurationDirty(section configSection) bool {
-	state := m.configuration()
+func (m *Model) Dirty(section Section) bool {
+	state := m.Configuration()
 	switch section {
-	case configButtons:
+	case SectionButtons:
 		return !reflect.DeepEqual(state.Draft.Buttons, state.Saved.Buttons)
-	case configSticks:
+	case SectionSticks:
 		return !reflect.DeepEqual(state.Draft.Sticks, state.Saved.Sticks)
-	case configTriggers:
+	case SectionTriggers:
 		return !reflect.DeepEqual(state.Draft.Triggers, state.Saved.Triggers)
-	case configMotors:
+	case SectionMotors:
 		return !reflect.DeepEqual(state.Draft.Motors, state.Saved.Motors)
-	case configTurbo:
+	case SectionTurbo:
 		return !reflect.DeepEqual(state.Draft.Turbo, state.Saved.Turbo)
-	case configLights:
+	case SectionLights:
 		return !reflect.DeepEqual(state.Draft.Lights, state.Saved.Lights)
-	case configMacros:
+	case SectionMacros:
 		return !reflect.DeepEqual(
 			state.Draft.Macros[state.SelectedMacro],
 			state.Saved.Macros[state.SelectedMacro],
@@ -423,19 +405,19 @@ func (m *appModel) configurationDirty(section configSection) bool {
 	}
 }
 
-func (m *appModel) configurationValid(section configSection) bool {
-	state := m.configuration()
+func (m *Model) Valid(section Section) bool {
+	state := m.Configuration()
 	switch section {
-	case configButtons:
+	case SectionButtons:
 		return len(state.Draft.Buttons.Pairs) > 0 &&
 			len(state.Draft.Buttons.Pairs) == len(state.Draft.Buttons.Physical)
-	case configSticks:
+	case SectionSticks:
 		return validAnalogCurve(state.Draft.Sticks.Left.Curve) &&
 			validAnalogCurve(state.Draft.Sticks.Right.Curve)
-	case configTriggers:
+	case SectionTriggers:
 		return validAnalogCurve(state.Draft.Triggers.Left.Curve) &&
 			validAnalogCurve(state.Draft.Triggers.Right.Curve)
-	case configMotors:
+	case SectionMotors:
 		motor := state.Draft.Motors
 		for _, value := range []int{motor.Left, motor.Right, motor.LeftShock, motor.RightShock} {
 			if value < 0 || value > 255 {
@@ -443,11 +425,11 @@ func (m *appModel) configurationValid(section configSection) bool {
 			}
 		}
 		return true
-	case configTurbo:
+	case SectionTurbo:
 		return len(state.Draft.Turbo.Supported) > 0
-	case configLights:
+	case SectionLights:
 		return len(state.Draft.Lights) > 0
-	case configMacros:
+	case SectionMacros:
 		macro := state.Draft.Macros[state.SelectedMacro]
 		return validMacro(macro)
 	default:
@@ -504,15 +486,14 @@ func compactMacroSteps(steps []services.MacroStep) []services.MacroStep {
 	return out
 }
 
-func (m *appModel) saveControllerConfiguration() {
-	section := m.configurationSectionForScreen()
-	state := m.configuration()
-	if state.Saving || !state.Loaded || !m.configurationDirty(section) || !m.configurationValid(section) {
+func (m *Model) Save(section Section) {
+	state := m.Configuration()
+	if state.Saving || !state.Loaded || !m.Dirty(section) || !m.Valid(section) {
 		return
 	}
-	session := m.protocol
+	session := m.protocol()
 	if session == nil {
-		m.updateConfiguration(func(state *configurationState) {
+		m.Update(func(state *State) {
 			state.Error = "controller session is not available"
 		})
 		return
@@ -521,8 +502,8 @@ func (m *appModel) saveControllerConfiguration() {
 	token := m.configurationToken
 	macroSlot := state.SelectedMacro
 	config := configurationForSection(state.Draft, section, macroSlot)
-	draft := cloneConfigurationSnapshot(state.Draft)
-	m.updateConfiguration(func(state *configurationState) {
+	draft := cloneSnapshot(state.Draft)
+	m.Update(func(state *State) {
 		state.Saving = true
 		state.Error = ""
 		state.Message = ""
@@ -536,13 +517,13 @@ func (m *appModel) saveControllerConfiguration() {
 			if token != m.configurationToken {
 				return
 			}
-			m.updateConfiguration(func(state *configurationState) {
+			m.Update(func(state *State) {
 				state.Saving = false
 				if err != nil {
 					state.Error = err.Error()
 					return
 				}
-				if section == configMacros {
+				if section == SectionMacros {
 					compacted := cloneMacro(draft.Macros[macroSlot])
 					compacted.Steps = compactMacroSteps(compacted.Steps)
 					draft.Macros[macroSlot] = compacted
@@ -558,26 +539,26 @@ func (m *appModel) saveControllerConfiguration() {
 	}()
 }
 
-func configurationForSection(snapshot configurationSnapshot, section configSection, macroSlot int) services.ControllerConfig {
+func configurationForSection(snapshot Snapshot, section Section, macroSlot int) services.ControllerConfig {
 	switch section {
-	case configButtons:
+	case SectionButtons:
 		buttons := cloneButtonMappings(snapshot.Buttons)
 		return services.ControllerConfig{Buttons: &buttons}
-	case configSticks:
+	case SectionSticks:
 		sticks := snapshot.Sticks
 		return services.ControllerConfig{Sticks: &sticks}
-	case configTriggers:
+	case SectionTriggers:
 		triggers := snapshot.Triggers
 		return services.ControllerConfig{Triggers: &triggers}
-	case configMotors:
+	case SectionMotors:
 		motors := snapshot.Motors
 		return services.ControllerConfig{Motors: &motors}
-	case configTurbo:
+	case SectionTurbo:
 		turbo := cloneTurboSettings(snapshot.Turbo)
 		return services.ControllerConfig{Turbo: &turbo}
-	case configLights:
+	case SectionLights:
 		return services.ControllerConfig{Lights: append([]services.Light(nil), snapshot.Lights...)}
-	case configMacros:
+	case SectionMacros:
 		macro := cloneMacro(snapshot.Macros[macroSlot])
 		if len(macro.Layout) == 0 {
 			macro.Layout = append(services.MacroLayout(nil), snapshot.Layout...)
@@ -592,21 +573,21 @@ func configurationForSection(snapshot configurationSnapshot, section configSecti
 	}
 }
 
-func copyConfigurationSection(dst *configurationSnapshot, src configurationSnapshot, section configSection, macroSlot int) {
+func copyConfigurationSection(dst *Snapshot, src Snapshot, section Section, macroSlot int) {
 	switch section {
-	case configButtons:
+	case SectionButtons:
 		dst.Buttons = cloneButtonMappings(src.Buttons)
-	case configSticks:
+	case SectionSticks:
 		dst.Sticks = src.Sticks
-	case configTriggers:
+	case SectionTriggers:
 		dst.Triggers = src.Triggers
-	case configMotors:
+	case SectionMotors:
 		dst.Motors = src.Motors
-	case configTurbo:
+	case SectionTurbo:
 		dst.Turbo = cloneTurboSettings(src.Turbo)
-	case configLights:
+	case SectionLights:
 		dst.Lights = append([]services.Light(nil), src.Lights...)
-	case configMacros:
+	case SectionMacros:
 		if dst.Macros == nil {
 			dst.Macros = map[int]services.Macro{}
 		}
@@ -614,28 +595,28 @@ func copyConfigurationSection(dst *configurationSnapshot, src configurationSnaps
 	}
 }
 
-func (m *appModel) resetConfigurationSection() {
-	section := m.configurationSectionForScreen()
+func (m *Model) ResetSection(section Section) {
 	m.stopSliderCommits()
-	m.updateConfiguration(func(state *configurationState) {
+	m.Update(func(state *State) {
 		state.Message = ""
 		state.Error = ""
 		state.PickingButton = -1
-		state.PickingGlobal = -1
+		state.PickingList = false
+		state.EditingMacroStep = -1
 		switch section {
-		case configButtons:
+		case SectionButtons:
 			state.Draft.Buttons = cloneButtonMappings(state.Saved.Buttons)
-		case configSticks:
+		case SectionSticks:
 			state.Draft.Sticks = state.Saved.Sticks
-		case configTriggers:
+		case SectionTriggers:
 			state.Draft.Triggers = state.Saved.Triggers
-		case configMotors:
+		case SectionMotors:
 			state.Draft.Motors = state.Saved.Motors
-		case configTurbo:
+		case SectionTurbo:
 			state.Draft.Turbo = cloneTurboSettings(state.Saved.Turbo)
-		case configLights:
+		case SectionLights:
 			state.Draft.Lights = append([]services.Light(nil), state.Saved.Lights...)
-		case configMacros:
+		case SectionMacros:
 			macro, ok := state.Saved.Macros[state.SelectedMacro]
 			if !ok {
 				macro = newMacro(state.SelectedMacro, state.Draft.Layout)

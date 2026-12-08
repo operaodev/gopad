@@ -12,14 +12,16 @@ import (
 	"github.com/nsgo-dev/nsgo/gamepad"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
+	"github.com/operaodev/gopad/services"
+	configui "github.com/operaodev/gopad/ui/screens/configuration"
 )
 
 // controllerLayout is the physical button-label family drawn by the preview.
-type controllerLayout uint8
+type controllerLayout = configui.Layout
 
 const (
-	controllerLayoutXbox controllerLayout = iota
-	controllerLayoutNintendo
+	controllerLayoutXbox     = configui.LayoutXbox
+	controllerLayoutNintendo = configui.LayoutNintendo
 )
 
 // controllerPreviewState is one frame of the connected controller's live state.
@@ -88,6 +90,19 @@ func (m *appModel) pollControllerPreview() {
 		Axes:      pad.Axes,
 		Gyro:      [3]float32{motion.GyroX, motion.GyroY, motion.GyroZ},
 	})
+}
+
+// controllerCapabilities returns the last read capabilities, or an empty set.
+func (m *appModel) controllerCapabilities() *services.ControllerCapabilities {
+	caps := m.capabilities.Get()
+	if caps == nil {
+		return &services.ControllerCapabilities{}
+	}
+	return caps
+}
+
+func (m *appModel) displayControllerLayout() configui.Layout {
+	return m.detectedControllerLayout(m.controllerInput.Get())
 }
 
 // detectedControllerLayout collects every identity signal available and lets

@@ -1,4 +1,4 @@
-package main
+package configuration
 
 import (
 	"fmt"
@@ -21,17 +21,17 @@ type stickInputState struct {
 	RightTrigger float32
 }
 
-// analogScreen reports whether the open screen shows live analog input.
-func (m *appModel) analogScreen() bool {
-	switch m.screen.Get() {
-	case screenConfigureJoysticks, screenConfigureTriggers, screenConfigureVibration:
+// analogScreen reports whether the open section shows live analog input.
+func (m *Model) analogScreen() bool {
+	switch m.section() {
+	case SectionSticks, SectionTriggers, SectionMotors:
 		return true
 	default:
 		return false
 	}
 }
 
-func (m *appModel) startStickTracking() {
+func (m *Model) StartStickTracking() {
 	if m.stickStop != nil || !m.analogScreen() {
 		return
 	}
@@ -50,7 +50,7 @@ func (m *appModel) startStickTracking() {
 	m.stickStop = m.cx.RequestAnimationFrame(frame)
 }
 
-func (m *appModel) stopStickTracking() {
+func (m *Model) StopStickTracking() {
 	m.stickEpoch++
 	if m.stickStop != nil {
 		m.stickStop()
@@ -60,8 +60,8 @@ func (m *appModel) stopStickTracking() {
 	m.stickInput.Set(stickInputState{})
 }
 
-func (m *appModel) pollStickInput() {
-	pad, ok := m.input.Pad(m.cx, deviceName(m.connected.Get()), m.stickGameID)
+func (m *Model) pollStickInput() {
+	pad, ok := m.input.Pad(m.cx, m.deviceName(), m.stickGameID)
 	if !ok {
 		m.stickGameID = -1
 		m.stickInput.Set(stickInputState{})
@@ -86,7 +86,7 @@ func analogTriggerValue(input stickInputState, left bool) float32 {
 	return input.RightTrigger
 }
 
-func (m *appModel) stickPositionDot(prefix string, left bool) core.Node {
+func (m *Model) stickPositionDot(prefix string, left bool) core.Node {
 	return core.Canvas{
 		TestID: prefix + "-tracker",
 		Label:  locales.ConfigStickLive(m.cx),
@@ -122,7 +122,7 @@ func (m *appModel) stickPositionDot(prefix string, left bool) core.Node {
 	}
 }
 
-func (m *appModel) stickPositionText(prefix string, left bool) core.Node {
+func (m *Model) stickPositionText(prefix string, left bool) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		input := m.stickInput.Get()
 		if !input.Connected {

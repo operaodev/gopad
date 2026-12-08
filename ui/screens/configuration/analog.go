@@ -1,4 +1,4 @@
-package main
+package configuration
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 	"github.com/operaodev/gopad/services"
 )
 
-func (m *appModel) sticksEditor(state *configurationState) core.Node {
+func (m *Model) sticksEditor(state *State) core.Node {
 	const (
 		editorID      = "config-sticks-editor"
 		editorClass   = "mx-auto grid w-full max-w-4xl grid-cols-1 gap-4 md:grid-cols-2"
@@ -24,7 +24,7 @@ func (m *appModel) sticksEditor(state *configurationState) core.Node {
 	)
 	sticks := state.Draft.Sticks
 	update := func(side int, change func(*services.StickSideSettings)) {
-		m.updateConfigurationDraft(func(snapshot *configurationSnapshot) {
+		m.UpdateDraft(func(snapshot *Snapshot) {
 			if side == 0 {
 				change(&snapshot.Sticks.Left)
 			} else {
@@ -93,7 +93,7 @@ func (m *appModel) sticksEditor(state *configurationState) core.Node {
 						locales.ConfigAdvanced(m.cx),
 						"",
 						m.configSwitch(swapID, locales.ConfigSwapSticks(m.cx), sticks.Swap, func(value bool) {
-							m.updateConfigurationDraft(func(snapshot *configurationSnapshot) { snapshot.Sticks.Swap = value })
+							m.UpdateDraft(func(snapshot *Snapshot) { snapshot.Sticks.Swap = value })
 						}),
 					),
 				},
@@ -111,7 +111,7 @@ func setStickInvert(side *services.StickSideSettings, key string, value bool) {
 	}
 }
 
-func (m *appModel) stickVisual(prefix string, side services.StickSideSettings, onInvert func(string, bool)) core.Node {
+func (m *Model) stickVisual(prefix string, side services.StickSideSettings, onInvert func(string, bool)) core.Node {
 	const (
 		visualClass         = "flex w-full flex-col items-center gap-3"
 		circleClass         = "relative flex size-40 items-center justify-center rounded-full border border-border bg-inset-soft"
@@ -131,7 +131,7 @@ func (m *appModel) stickVisual(prefix string, side services.StickSideSettings, o
 				TestID: circleID,
 				Class:  circleClass,
 				OnLayout: func(core.Bounds) {
-					m.cx.Post(m.startStickTracking)
+					m.cx.Post(m.StartStickTracking)
 				},
 				Children: []core.Node{
 					core.Canvas{
@@ -193,7 +193,7 @@ func drawStickRange(d *core.Drawing, size core.Size, side services.StickSideSett
 	d.BeginPath().Arc(centerX, centerY, (inner+outer)/2, 0, math.Pi*2, false).Stroke()
 }
 
-func (m *appModel) stickControls(
+func (m *Model) stickControls(
 	prefix string,
 	side services.StickSideSettings,
 	onCenterRange func(center, rangeValue int),
@@ -219,7 +219,7 @@ func (m *appModel) stickControls(
 	}
 }
 
-func (m *appModel) triggersEditor(state *configurationState) core.Node {
+func (m *Model) triggersEditor(state *State) core.Node {
 	const (
 		editorID      = "config-triggers-editor"
 		editorClass   = "mx-auto grid w-full max-w-4xl grid-cols-1 gap-4 md:grid-cols-2"
@@ -233,7 +233,7 @@ func (m *appModel) triggersEditor(state *configurationState) core.Node {
 	)
 	triggers := state.Draft.Triggers
 	update := func(side int, change func(*services.TriggerSideSettings)) {
-		m.updateConfigurationDraft(func(snapshot *configurationSnapshot) {
+		m.UpdateDraft(func(snapshot *Snapshot) {
 			if side == 0 {
 				change(&snapshot.Triggers.Left)
 			} else {
@@ -298,7 +298,7 @@ func (m *appModel) triggersEditor(state *configurationState) core.Node {
 						locales.ConfigAdvanced(m.cx),
 						"",
 						m.configSwitch(swapID, locales.ConfigSwapTriggers(m.cx), triggers.Swap, func(value bool) {
-							m.updateConfigurationDraft(func(snapshot *configurationSnapshot) { snapshot.Triggers.Swap = value })
+							m.UpdateDraft(func(snapshot *Snapshot) { snapshot.Triggers.Swap = value })
 						}),
 					),
 				},
@@ -307,7 +307,7 @@ func (m *appModel) triggersEditor(state *configurationState) core.Node {
 	}
 }
 
-func (m *appModel) triggerVisual(label string, side services.TriggerSideSettings, left bool) core.Node {
+func (m *Model) triggerVisual(label string, side services.TriggerSideSettings, left bool) core.Node {
 	const (
 		visualClass = "flex w-full flex-col items-center gap-3"
 		ovalClass   = "relative flex h-40 w-24 items-end justify-center overflow-hidden rounded-full border-[10px] border-line bg-inset-soft"
@@ -359,7 +359,7 @@ func (m *appModel) triggerVisual(label string, side services.TriggerSideSettings
 	}
 }
 
-func (m *appModel) triggerPositionText(label string, left bool) core.Node {
+func (m *Model) triggerPositionText(label string, left bool) core.Node {
 	const (
 		waitingClass = "text-center text-[10px] " + textMutedClass
 		valueClass   = "text-center text-[10px] font-medium text-accent"
@@ -387,7 +387,7 @@ func (m *appModel) triggerPositionText(label string, left bool) core.Node {
 	})
 }
 
-func (m *appModel) triggerControls(
+func (m *Model) triggerControls(
 	prefix string,
 	side services.TriggerSideSettings,
 	onCenterRange func(center, rangeValue int),
@@ -420,7 +420,7 @@ const (
 	curveGridSteps    = 4
 )
 
-func (m *appModel) curvePresetOptions(prefix string) []ui.Option[services.AnalogCurvePreset] {
+func (m *Model) curvePresetOptions(prefix string) []ui.Option[services.AnalogCurvePreset] {
 	return []ui.Option[services.AnalogCurvePreset]{
 		{
 			Value:  services.AnalogCurvePresetDefault,
@@ -455,7 +455,7 @@ func (m *appModel) curvePresetOptions(prefix string) []ui.Option[services.Analog
 	}
 }
 
-func (m *appModel) curveGraph(prefix string, curve services.AnalogCurve, onChange func(services.AnalogCurve)) core.Node {
+func (m *Model) curveGraph(prefix string, curve services.AnalogCurve, onChange func(services.AnalogCurve)) core.Node {
 	const (
 		rootClass   = "flex w-full flex-col items-center gap-2"
 		graphClass  = "relative self-center rounded-lg border border-line bg-inset-soft"

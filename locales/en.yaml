@@ -71,6 +71,8 @@ configSwapTriggers: Swap triggers
 configLeft: Left
 configRight: Right
 configShock: Shock
+configLeftShock: Left Shock
+configRightShock: Right Shock
 configIntensity: Intensity
 configVibrateAll: Vibrate all
 configShutdown: Auto-off

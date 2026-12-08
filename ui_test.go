@@ -1217,6 +1217,27 @@ func TestConfigurationAdjustmentKeepsScroll(t *testing.T) {
 	}
 }
 
+func TestVibrationLabelsAreLocalized(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "es")
+	app.WaitFor("text:KeyLinker Pad", time.Second)
+	app.Press("label:Conectar a KeyLinker Pad")
+	app.WaitFor("id:connected", time.Second)
+	app.Press("id:gamepad-trigger")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.Press("id:gamepad-configure")
+	app.WaitFor("id:controller-config-screen", time.Second)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-vibration-trigger")
+	app.WaitFor("id:config-vibration-editor", time.Second)
+	if len(app.Query("text:Shock izquierdo")) == 0 {
+		t.Fatal("the left shock label is missing")
+	}
+	if len(app.Query("text:Shock derecho")) == 0 {
+		t.Fatal("the right shock label is missing")
+	}
+}
+
 func TestVibrationMotorClickRumbles(t *testing.T) {
 	app := startAppWith(t, connectedFakeService(), "en",
 		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),

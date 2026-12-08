@@ -150,6 +150,8 @@ const (
 	textConfigLeft
 	textConfigRight
 	textConfigShock
+	textConfigLeftShock
+	textConfigRightShock
 	textConfigIntensity
 	textConfigVibrateAll
 	textConfigShutdown
@@ -348,6 +350,8 @@ var keyOfText = [numTexts]string{
 	"configLeft",
 	"configRight",
 	"configShock",
+	"configLeftShock",
+	"configRightShock",
 	"configIntensity",
 	"configVibrateAll",
 	"configShutdown",
@@ -544,6 +548,8 @@ var textsEn = i18n.NewTexts(""+
 	"Left"+
 	"Right"+
 	"Shock"+
+	"Left Shock"+
+	"Right Shock"+
 	"Intensity"+
 	"Vibrate all"+
 	"Auto-off"+
@@ -737,6 +743,8 @@ var textsEn = i18n.NewTexts(""+
 		4,
 		5,
 		5,
+		10,
+		11,
 		9,
 		11,
 		8,
@@ -933,6 +941,8 @@ var textsEs = i18n.NewTexts(""+
 	"Izquierdo"+
 	"Derecho"+
 	"Shock"+
+	"Shock izquierdo"+
+	"Shock derecho"+
 	"Intensidad"+
 	"Vibrar todo"+
 	"Apagado automático"+
@@ -1126,6 +1136,8 @@ var textsEs = i18n.NewTexts(""+
 		9,
 		7,
 		5,
+		15,
+		13,
 		10,
 		11,
 		19,
@@ -1900,6 +1912,20 @@ func ConfigShock(cx *core.Scope) string { return For(cx).ConfigShock() }
 
 // ConfigShock is the package's ConfigShock in the language of msgs.
 func (msgs Messages) ConfigShock() string { return msgs.text(textConfigShock) }
+
+// ConfigLeftShock says "Left Shock"
+// in the language the app shows under cx.
+func ConfigLeftShock(cx *core.Scope) string { return For(cx).ConfigLeftShock() }
+
+// ConfigLeftShock is the package's ConfigLeftShock in the language of msgs.
+func (msgs Messages) ConfigLeftShock() string { return msgs.text(textConfigLeftShock) }
+
+// ConfigRightShock says "Right Shock"
+// in the language the app shows under cx.
+func ConfigRightShock(cx *core.Scope) string { return For(cx).ConfigRightShock() }
+
+// ConfigRightShock is the package's ConfigRightShock in the language of msgs.
+func (msgs Messages) ConfigRightShock() string { return msgs.text(textConfigRightShock) }
 
 // ConfigIntensity says "Intensity"
 // in the language the app shows under cx.

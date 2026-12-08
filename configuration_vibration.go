@@ -89,7 +89,7 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 						),
 						m.configSlider(
 							"config-vibration-left-shock",
-							locales.ConfigLeft(m.cx)+" Â· "+locales.ConfigShock(m.cx),
+							locales.ConfigLeftShock(m.cx),
 							configPercent(motor.LeftShock),
 							0,
 							100,
@@ -99,7 +99,7 @@ func (m *appModel) vibrationEditor(state *configurationState) core.Node {
 						),
 						m.configSlider(
 							"config-vibration-right-shock",
-							locales.ConfigRight(m.cx)+" Â· "+locales.ConfigShock(m.cx),
+							locales.ConfigRightShock(m.cx),
 							configPercent(motor.RightShock),
 							0,
 							100,
@@ -173,7 +173,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 			),
 			m.vibrationMotorButton(
 				"config-vibration-left-shock-motor",
-				locales.ConfigLeft(m.cx)+" Â· "+locales.ConfigShock(m.cx),
+				locales.ConfigLeftShock(m.cx),
 				motor.LeftShock,
 				22,
 				24,
@@ -182,7 +182,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 			),
 			m.vibrationMotorButton(
 				"config-vibration-right-shock-motor",
-				locales.ConfigRight(m.cx)+" Â· "+locales.ConfigShock(m.cx),
+				locales.ConfigRightShock(m.cx),
 				motor.RightShock,
 				78,
 				24,
@@ -198,7 +198,7 @@ func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, 
 	const (
 		gaugeClass = "flex size-20 flex-col items-center justify-center rounded-full border-2 border-line shadow-lg"
 		valueClass = "text-lg font-bold text-accent"
-		labelClass = "max-w-16 truncate text-center text-[10px] font-semibold " + textMutedClass
+		labelClass = "max-w-[76px] text-center text-[9px] font-semibold leading-tight " + textMutedClass
 	)
 	percent := configPercent(raw)
 	alpha := float32(0.12 + percent*0.0088)

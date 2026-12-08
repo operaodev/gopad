@@ -71,6 +71,8 @@ configSwapTriggers: Intercambiar gatillos
 configLeft: Izquierdo
 configRight: Derecho
 configShock: Shock
+configLeftShock: Shock izquierdo
+configRightShock: Shock derecho
 configIntensity: Intensidad
 configVibrateAll: Vibrar todo
 configShutdown: Apagado automático

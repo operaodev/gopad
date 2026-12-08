@@ -158,7 +158,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 				locales.ConfigLeft(m.cx),
 				motor.Left,
 				22,
-				70,
+				72,
 				float64(motor.Left)/255,
 				0,
 			),
@@ -167,7 +167,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 				locales.ConfigRight(m.cx),
 				motor.Right,
 				78,
-				70,
+				72,
 				0,
 				float64(motor.Right)/255,
 			),
@@ -176,7 +176,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 				locales.ConfigLeftShock(m.cx),
 				motor.LeftShock,
 				22,
-				24,
+				20,
 				float64(motor.LeftShock)/255,
 				0,
 			),
@@ -185,7 +185,7 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 				locales.ConfigRightShock(m.cx),
 				motor.RightShock,
 				78,
-				24,
+				20,
 				0,
 				float64(motor.RightShock)/255,
 			),
@@ -196,13 +196,15 @@ func (m *appModel) vibrationStage(motor services.MotorConfig) core.Node {
 
 func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, topPct float64, low, high float64) core.Node {
 	const (
-		gaugeClass = "flex size-20 flex-col items-center justify-center rounded-full border-2 border-line shadow-lg"
-		valueClass = "text-lg font-bold text-accent"
-		labelClass = "max-w-[76px] text-center text-[9px] font-semibold leading-tight " + textMutedClass
+		gaugeClass = "flex size-24 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg"
+		valueClass = "text-sm font-bold"
+		labelClass = "max-w-[84px] text-center text-[9px] font-semibold leading-tight " + textMutedClass
 	)
 	percent := configPercent(raw)
-	alpha := float32(0.12 + percent*0.0088)
 	fill := m.vibrationFill()
+	palette := m.cx.Palette()
+	accent := palette.Accent
+	level := percent / 100
 	return base.Button{
 		TestID: testID,
 		Class:  gaugeClass,
@@ -214,15 +216,26 @@ func (m *appModel) vibrationMotorButton(testID, label string, raw int, leftPct, 
 				TranslateXPercent: -50,
 				TranslateYPercent: -50,
 			},
-			Background: fill.Faded(alpha),
+			Background:  fill.Faded(float32(0.08 + level*0.30)),
+			BorderColor: accent.Faded(float32(0.30 + level*0.70)),
 		},
 		Label: label + " " + percentFormat(percent),
 		OnPress: func(core.PressEvent) {
 			m.previewRumble(low, high)
 		},
 		Children: []core.Node{
+			core.Icon{
+				Class: "size-6",
+				SVG:   lucide.Engine(),
+				Style: core.Style{
+					Color: mixColor(palette.TextMuted, accent, level),
+				},
+			},
 			core.Text{
-				Class:       valueClass,
+				Class: valueClass,
+				Style: core.Style{
+					Color: accent,
+				},
 				ContentFunc: func() string { return percentFormat(percent) },
 			},
 			core.Text{
@@ -244,7 +257,7 @@ func (m *appModel) vibrationAllButton(motor services.MotorConfig) core.Node {
 		Style: core.Style{
 			Position: core.Absolute,
 			Left:     core.Pct(50),
-			Top:      core.Pct(46),
+			Top:      core.Pct(44),
 			Transform: core.Transform{
 				TranslateXPercent: -50,
 				TranslateYPercent: -50,
@@ -299,6 +312,17 @@ func (m *appModel) previewRumble(left, right float64) {
 
 func clampUnit(value float64) float64 {
 	return min(max(value, 0), 1)
+}
+
+// mixColor blends from into to by amount, from 0 to 1.
+func mixColor(from, to core.Color, amount float64) core.Color {
+	fr, fg, fb, _ := from.Components()
+	tr, tg, tb, _ := to.Components()
+	amount = clampUnit(amount)
+	channel := func(a, b float64) uint32 {
+		return uint32((a+(b-a)*amount)*255 + 0.5)
+	}
+	return core.RGB(channel(fr, tr)<<16 | channel(fg, tg)<<8 | channel(fb, tb))
 }
 
 func percentFormat(value float64) string {

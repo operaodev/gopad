@@ -6,10 +6,10 @@
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
 func TestAdd(t *testing.T) {
-	app := nsgotest.Start(t, Root)
-	app.Type("id:draft", "Milk")
-	app.Press("role:button Add")
-	app.WaitFor("id:list >> text:Milk", time.Second)
+ app := nsgotest.Start(t, Root)
+ app.Type("id:draft", "Milk")
+ app.Press("role:button Add")
+ app.WaitFor("id:list >> text:Milk", time.Second)
 }
 ```
 

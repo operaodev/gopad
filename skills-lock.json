@@ -1,8 +1,8 @@
 {
   "skills": {
     "nsgo": {
-      "commit": "f492eb10a776e66ec3ce1f3fe4867ef0af2b7e9b",
-      "computedHash": "1d90b08f80590b42d5f46970005d0be72803507c64c084dbd2cf88e31014eb14",
+      "commit": "81c7519b22fa57e59927a37e8019e22ff504758a",
+      "computedHash": "474591d5a2464eff48c8606bbd154b3e820db441070593acb66b3aedfaac99f2",
       "skillPath": "skills/nsgo/SKILL.md",
       "source": "nsgo-dev/nsgo",
       "sourceType": "github"

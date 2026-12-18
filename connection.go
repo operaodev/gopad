@@ -16,7 +16,7 @@ func (m *appModel) connectionButton() core.Node {
 		func() *core.SVG { return m.bluetoothStateIcon() },
 		func() string { return locales.ConnectionSection(m.cx) },
 		"sidebar-devices-label",
-		func() bool { return m.screen.Get() == screenConnection },
+		func() bool { return m.currentScreen() == screenConnection },
 		func() bool { return hasDevice(m.connected.Get()) || hasDevice(m.connecting.Get()) },
 		m.openConnection,
 	)
@@ -27,8 +27,6 @@ func (m *appModel) connectionButton() core.Node {
 func (m *appModel) connectionScreen() core.Node {
 	return screens.Connection(screens.ConnectionProps{
 		ScreenTestID: "connection-screen",
-		TitleTestID:  "connection-title",
-		Title:        locales.ConnectionSection(m.cx),
 		Subtitle:     locales.DevicesPanelSubtitle(m.cx),
 		Icon:         appGamepadIcon,
 		Notice: func() *screens.ConnectionNotice {

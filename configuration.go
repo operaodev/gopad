@@ -10,21 +10,21 @@ import (
 
 // configuringController reports whether the sidebar shows controller options.
 func (m *appModel) configuringController() bool {
-	switch m.screen.Get() {
-	case screenConfigureJoysticks, screenConfigureTriggers, screenConfigureButtons,
-		screenConfigureVibration, screenConfigureTurbo, screenConfigureLights, screenConfigureMacros:
-		return true
-	default:
-		return false
-	}
+	return m.currentScreen() == screenConfigure
 }
 
 // openControllerConfiguration enters controller configuration at Joysticks.
 func (m *appModel) openControllerConfiguration() {
-	m.openControllerConfigurationScreen(screenConfigureJoysticks)
+	m.enterControllerConfiguration(configui.SectionSticks, false)
 }
 
-func (m *appModel) openControllerConfigurationScreen(screen appScreen) {
+// selectControllerConfiguration switches to another configuration option in
+// place, replacing the current configuration route.
+func (m *appModel) selectControllerConfiguration(section configui.Section) {
+	m.enterControllerConfiguration(section, true)
+}
+
+func (m *appModel) enterControllerConfiguration(section configui.Section, replace bool) {
 	if !hasDevice(m.connected.Get()) {
 		m.openGamepad()
 		return
@@ -32,10 +32,16 @@ func (m *appModel) openControllerConfigurationScreen(screen appScreen) {
 	m.stopScanning()
 	m.stopControllerPreview()
 	m.configuration.StopButtonCapture()
-	m.screen.Set(screen)
-	if screen == screenConfigureJoysticks || screen == screenConfigureTriggers || screen == screenConfigureVibration {
-		m.cx.Post(m.configuration.StartStickTracking)
+	route := configRoute(section)
+	if replace && m.configuringController() {
+		m.nav.Replace(route)
 	} else {
+		m.nav.Push(route)
+	}
+	switch section {
+	case configui.SectionSticks, configui.SectionTriggers, configui.SectionButtons, configui.SectionMotors:
+		m.cx.Post(m.configuration.StartStickTracking)
+	default:
 		m.configuration.StopStickTracking()
 	}
 	m.configuration.Update(func(state *configui.State) {
@@ -44,6 +50,7 @@ func (m *appModel) openControllerConfigurationScreen(screen appScreen) {
 		state.PickingButton = -1
 		state.PickingList = false
 		state.EditingMacroStep = -1
+		state.DeletingMacroStep = -1
 	})
 	m.configuration.Ensure()
 }
@@ -91,64 +98,67 @@ func (m *appModel) controllerConfigurationSidebar() core.Node {
 				joysticksLabelID,
 				lucide.Joystick,
 				locales.CapabilitiesJoysticks,
-				screenConfigureJoysticks,
+				configui.SectionSticks,
 			),
 			m.controllerConfigurationButton(
 				triggersTriggerID,
 				triggersLabelID,
 				triggerIcon,
 				locales.CapabilitiesTriggers,
-				screenConfigureTriggers,
+				configui.SectionTriggers,
 			),
 			m.controllerConfigurationButton(
 				buttonsTriggerID,
 				buttonsLabelID,
 				lucide.GamepadDirectional,
 				locales.CapabilitiesButtons,
-				screenConfigureButtons,
+				configui.SectionButtons,
 			),
 			m.controllerConfigurationButton(
 				vibrationTriggerID,
 				vibrationLabelID,
 				lucide.Vibrate,
 				locales.ControllerConfigurationVibration,
-				screenConfigureVibration,
+				configui.SectionMotors,
 			),
 			m.controllerConfigurationButton(
 				turboTriggerID,
 				turboLabelID,
 				lucide.Zap,
 				locales.ControllerConfigurationTurbo,
-				screenConfigureTurbo,
+				configui.SectionTurbo,
 			),
 			m.controllerConfigurationButton(
 				lightsTriggerID,
 				lightsLabelID,
 				lucide.Lightbulb,
 				locales.CapabilitiesLights,
-				screenConfigureLights,
+				configui.SectionLights,
 			),
 			m.controllerConfigurationButton(
 				macrosTriggerID,
 				macrosLabelID,
 				lucide.Layers,
 				locales.CapabilitiesMacros,
-				screenConfigureMacros,
+				configui.SectionMacros,
 			),
 		},
 	}
 }
 
-func (m *appModel) controllerConfigurationButton(testID, labelTestID string, icon func() *core.SVG, label func(*core.Scope) string, screen appScreen) core.Node {
+func (m *appModel) controllerConfigurationButton(testID, labelTestID string, icon func() *core.SVG, label func(*core.Scope) string, section configui.Section) core.Node {
+	active := func() bool {
+		return m.configuringController() && m.currentRoute().Section == section
+	}
 	return m.sidebarItemHighlightExpanded(
 		testID,
 		icon,
 		func() string { return label(m.cx) },
 		labelTestID,
-		func() bool { return m.screen.Get() == screen },
-		func() bool { return m.screen.Get() == screen },
+		active,
+		active,
 		func() bool { return !m.sidebarNarrow() },
-		func() { m.openControllerConfigurationScreen(screen) },
+		func() { m.selectControllerConfiguration(section) },
 	)
 }
 
@@ -156,17 +166,10 @@ func (m *appModel) controllerConfigurationScreen() core.Node {
 	const (
 		screenID = "controller-config-screen"
 		scrollID = "controller-config-scroll"
-		backID   = "controller-config-back"
-		titleID  = "controller-config-title"
 	)
 	return screens.Configuration(screens.ConfigurationProps{
 		ScreenTestID: screenID,
 		ScrollTestID: scrollID,
-		BackTestID:   backID,
-		BackLabel:    locales.Back(m.cx),
-		OnBack:       m.openGamepad,
-		TitleTestID:  titleID,
-		Title:        m.controllerConfigurationTitle(),
 		Subtitle:     locales.ControllerConfigurationSubtitle(m.cx),
 		Editor: core.Dynamic(func(*core.Scope) core.Node {
 			return m.configuration.Editor(m.configurationSection())
@@ -181,39 +184,24 @@ func (m *appModel) controllerConfigurationScreen() core.Node {
 	})
 }
 
-// configurationSection maps the open screen to the editor section.
+// configurationSection returns the active editor section from the route.
 func (m *appModel) configurationSection() configui.Section {
-	switch m.screen.Get() {
-	case screenConfigureButtons:
-		return configui.SectionButtons
-	case screenConfigureTriggers:
-		return configui.SectionTriggers
-	case screenConfigureVibration:
-		return configui.SectionMotors
-	case screenConfigureTurbo:
-		return configui.SectionTurbo
-	case screenConfigureLights:
-		return configui.SectionLights
-	case screenConfigureMacros:
-		return configui.SectionMacros
-	default:
-		return configui.SectionSticks
-	}
+	return m.currentRoute().Section
 }
 
 func (m *appModel) controllerConfigurationTitle() string {
-	switch m.screen.Get() {
-	case screenConfigureTriggers:
+	switch m.configurationSection() {
+	case configui.SectionTriggers:
 		return locales.CapabilitiesTriggers(m.cx)
-	case screenConfigureButtons:
+	case configui.SectionButtons:
 		return locales.CapabilitiesButtons(m.cx)
-	case screenConfigureVibration:
+	case configui.SectionMotors:
 		return locales.ControllerConfigurationVibration(m.cx)
-	case screenConfigureTurbo:
+	case configui.SectionTurbo:
 		return locales.ControllerConfigurationTurbo(m.cx)
-	case screenConfigureLights:
+	case configui.SectionLights:
 		return locales.CapabilitiesLights(m.cx)
-	case screenConfigureMacros:
+	case configui.SectionMacros:
 		return locales.CapabilitiesMacros(m.cx)
 	default:
 		return locales.CapabilitiesJoysticks(m.cx)

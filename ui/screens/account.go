@@ -8,10 +8,8 @@ import (
 // AccountProps describes the sign-in and account creation form.
 type AccountProps struct {
 	ScreenTestID string
-	TitleTestID  string
 	FormTestID   string
 
-	Title        string
 	Subtitle     string
 	SectionTitle func() string
 
@@ -46,7 +44,6 @@ func Account(props AccountProps) core.Node {
 		cardClass      = "rounded border border-border bg-surface"
 		headerClass    = "border-b border-border px-4 py-3"
 		cardTitle      = "text-sm font-semibold text-text"
-		pageTitle      = "text-xl font-semibold tracking-tight text-text"
 		pageSubtitle   = "text-sm text-text-muted"
 		formClass      = "flex flex-col gap-4 p-4"
 		fieldClass     = "flex flex-col gap-1"
@@ -99,10 +96,7 @@ func Account(props AccountProps) core.Node {
 	}}
 	return core.Scroll{TestID: props.ScreenTestID, Class: "min-h-0 flex-1", Children: []core.Node{
 		core.View{Class: pageClass, Children: []core.Node{
-			core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-				core.Text{TestID: props.TitleTestID, Class: pageTitle, ContentFunc: func() string { return props.Title }},
-				core.Text{Class: pageSubtitle, ContentFunc: func() string { return props.Subtitle }},
-			}},
+			core.Text{Class: pageSubtitle, ContentFunc: func() string { return props.Subtitle }},
 			core.View{TestID: props.FormTestID, Class: cardClass, Children: []core.Node{
 				core.View{Class: headerClass, Children: []core.Node{
 					core.Text{Class: cardTitle, ContentFunc: props.SectionTitle},

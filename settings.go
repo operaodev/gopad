@@ -4,7 +4,6 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
-	"github.com/operaodev/gopad/ui/components"
 	"github.com/operaodev/gopad/ui/screens"
 )
 
@@ -15,7 +14,7 @@ func (m *appModel) settingsButton() core.Node {
 		func() string { return locales.SettingsButton(m.cx) },
 		"sidebar-settings-label",
 		func() bool {
-			switch m.screen.Get() {
+			switch m.currentScreen() {
 			case screenSettings, screenLanguage, screenTheme:
 				return true
 			default:
@@ -28,7 +27,6 @@ func (m *appModel) settingsButton() core.Node {
 
 func (m *appModel) settingsScreen() core.Node {
 	return screens.Settings(screens.SettingsProps{
-		Title:        locales.SettingsScreenTitle(m.cx),
 		Subtitle:     locales.SettingsScreenSubtitle(m.cx),
 		SectionTitle: locales.AvailableSettings(m.cx),
 		Items: []screens.SettingsItem{
@@ -68,13 +66,8 @@ func (m *appModel) languageScreen() core.Node {
 	}
 	return screens.Choices(screens.ChoicesProps{
 		ScreenTestID: "language-screen",
-		TitleTestID:  "language-title",
-		BackTestID:   "language-back",
-		BackLabel:    locales.Back(m.cx),
-		Title:        locales.LanguageTitle(m.cx),
 		Subtitle:     locales.LanguageBody(m.cx),
 		Options:      options,
-		OnBack:       m.showSettings,
 	})
 }
 
@@ -92,32 +85,8 @@ func (m *appModel) themeScreen() core.Node {
 	}
 	return screens.Choices(screens.ChoicesProps{
 		ScreenTestID: "theme-screen",
-		TitleTestID:  "theme-title",
-		BackTestID:   "theme-back",
-		BackLabel:    locales.Back(m.cx),
-		Title:        locales.ThemeTitle(m.cx),
 		Subtitle:     locales.ThemeBody(m.cx),
 		Options:      options,
-		OnBack:       m.showSettings,
-	})
-}
-
-type pageHeader struct {
-	backTestID  string
-	back        func()
-	titleTestID string
-	title       func() string
-	subtitle    func() string
-}
-
-func (m *appModel) pageHeader(h pageHeader) core.Node {
-	return components.PageHeader(components.HeaderProps{
-		BackTestID:  h.backTestID,
-		BackLabel:   locales.Back(m.cx),
-		OnBack:      h.back,
-		TitleTestID: h.titleTestID,
-		Title:       h.title,
-		Subtitle:    h.subtitle,
 	})
 }
 

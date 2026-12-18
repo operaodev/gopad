@@ -4,6 +4,7 @@ import (
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/operaodev/gopad/locales"
 )
 
@@ -152,29 +153,72 @@ func (m *appModel) sidebarToggle() core.Node {
 }
 
 func (m *appModel) mainContent() core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
-		switch m.screen.Get() {
-		case screenGamepad:
-			return m.gamepadScreen()
-		case screenGamepadInformation:
-			return m.gamepadInformationScreen()
-		case screenGamepadInfo:
-			return m.gamepadInfoScreen()
-		case screenConnection:
-			return m.connectionScreen()
-		case screenSettings:
-			return m.settingsScreen()
-		case screenAccount:
-			return m.accountScreen()
-		case screenLanguage:
-			return m.languageScreen()
-		case screenTheme:
-			return m.themeScreen()
-		case screenConfigureJoysticks, screenConfigureTriggers, screenConfigureButtons,
-			screenConfigureVibration, screenConfigureTurbo, screenConfigureLights, screenConfigureMacros:
-			return m.controllerConfigurationScreen()
-		default:
-			return m.connectionScreen()
-		}
+	return m.nav.Stack(core.Style{FlexGrow: 1}, func(cx *core.Scope, route appRoute, _ func() int) base.NavPage {
+		return m.pageForRoute(cx, route)
 	})
+}
+
+// pageForRoute builds one navigation page with its ui.NavHeader. Subpages use
+// the header's back button on platforms that draw ui.NavHeader themselves; the
+// system header and back gesture work through the navigation stack.
+func (m *appModel) pageForRoute(cx *core.Scope, route appRoute) base.NavPage {
+	page := base.NavPage{
+		OnDismiss: func() {
+			m.afterRoutePopped(route, m.currentRoute())
+		},
+	}
+	header := ui.NavHeader{
+		BackLabel: locales.Back(m.cx),
+	}
+	switch route.Screen {
+	case screenGamepad:
+		page.TestID = "gamepad-page"
+		page.TitleFunc = func() string { return locales.GamepadSection(m.cx) }
+		page.Children = []core.Node{m.pageContent(m.gamepadScreen())}
+	case screenGamepadInformation:
+		page.TestID = "gamepad-information-page"
+		page.TitleFunc = func() string { return locales.GamepadInformationTitle(m.cx) }
+		header.OnBack = m.popRoute
+		page.Children = []core.Node{m.pageContent(m.gamepadInformationScreen())}
+	case screenGamepadInfo:
+		page.TestID = "gamepad-info-page"
+		page.TitleFunc = func() string { return locales.GamepadInfoTitle(m.cx) }
+		header.OnBack = m.popRoute
+		page.Children = []core.Node{m.pageContent(m.gamepadInfoScreen())}
+	case screenSettings:
+		page.TestID = "settings-page"
+		page.TitleFunc = func() string { return locales.SettingsScreenTitle(m.cx) }
+		page.Children = []core.Node{m.pageContent(m.settingsScreen())}
+	case screenLanguage:
+		page.TestID = "language-page"
+		page.TitleFunc = func() string { return locales.LanguageTitle(m.cx) }
+		header.OnBack = m.popRoute
+		page.Children = []core.Node{m.pageContent(m.languageScreen())}
+	case screenTheme:
+		page.TestID = "theme-page"
+		page.TitleFunc = func() string { return locales.ThemeTitle(m.cx) }
+		header.OnBack = m.popRoute
+		page.Children = []core.Node{m.pageContent(m.themeScreen())}
+	case screenAccount:
+		page.TestID = "account-page"
+		page.TitleFunc = func() string { return locales.AccountTitle(m.cx) }
+		page.Children = []core.Node{m.pageContent(m.accountScreen())}
+	case screenConfigure:
+		page.TestID = "configure-page"
+		page.TitleFunc = func() string { return m.controllerConfigurationTitle() }
+		header.OnBack = m.popRoute
+		page.Children = []core.Node{m.pageContent(m.controllerConfigurationScreen())}
+	default:
+		page.TestID = "connection-page"
+		page.TitleFunc = func() string { return locales.ConnectionSection(m.cx) }
+		page.Children = []core.Node{m.pageContent(m.connectionScreen())}
+	}
+	return ui.NavPage(cx, page, header)
+}
+
+func (m *appModel) pageContent(content core.Node) core.Node {
+	return core.View{
+		Class:    "flex min-h-0 min-w-0 flex-1 flex-col",
+		Children: []core.Node{content},
+	}
 }

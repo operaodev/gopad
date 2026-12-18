@@ -23,10 +23,7 @@ func (m *appModel) gamepadButton() core.Node {
 		func() string { return locales.GamepadSection(m.cx) },
 		"sidebar-gamepad-label",
 		func() bool {
-			return m.configuringController() ||
-				m.screen.Get() == screenGamepad ||
-				m.screen.Get() == screenGamepadInformation ||
-				m.screen.Get() == screenGamepadInfo
+			return m.inGamepadSection() || m.configuringController()
 		},
 		func() bool { return hasDevice(m.connected.Get()) || hasDevice(m.connecting.Get()) },
 		m.openGamepad,
@@ -43,8 +40,6 @@ func (m *appModel) gamepadIcon() *core.SVG {
 func (m *appModel) gamepadScreen() core.Node {
 	return screens.Gamepad(screens.GamepadProps{
 		ScreenTestID: "gamepad-screen",
-		TitleTestID:  "gamepad-title",
-		Title:        locales.GamepadSection(m.cx),
 		Subtitle:     locales.GamepadSubtitle(m.cx),
 		Connected:    func() bool { return hasDevice(m.connected.Get()) },
 		Preview:      m.controllerPreviewCard(),
@@ -86,13 +81,10 @@ func (m *appModel) gamepadInformationScreen() core.Node {
 		Then: func(*core.Scope) core.Node {
 			return core.Scroll{TestID: "gamepad-information-screen", Class: scrollFillClass, Children: []core.Node{
 				core.View{Class: pageContentWideClass, Children: []core.Node{
-					m.pageHeader(pageHeader{
-						backTestID:  "gamepad-information-back",
-						back:        m.openGamepad,
-						titleTestID: "gamepad-information-title",
-						title:       func() string { return locales.GamepadInformationTitle(m.cx) },
-						subtitle:    func() string { return locales.GamepadInformationSubtitle(m.cx) },
-					}),
+					core.Text{
+						Class:       "text-sm " + textMutedClass,
+						ContentFunc: func() string { return locales.GamepadInformationSubtitle(m.cx) },
+					},
 					core.View{TestID: "gamepad-information-card", Class: cardClass, Children: []core.Node{
 						core.View{Class: cardHeaderClass, Children: []core.Node{
 							core.Text{Class: cardTitleClass, ContentFunc: func() string { return locales.GamepadInformationHeader(m.cx) }},
@@ -214,13 +206,10 @@ func (m *appModel) gamepadInfoScreen() core.Node {
 		Then: func(*core.Scope) core.Node {
 			return core.Scroll{TestID: "gamepad-info-screen", Class: scrollFillClass, Children: []core.Node{
 				core.View{Class: pageContentWideClass, Children: []core.Node{
-					m.pageHeader(pageHeader{
-						backTestID:  "gamepad-info-back",
-						back:        m.backFromGamepadInfo,
-						titleTestID: "gamepad-info-title",
-						title:       func() string { return locales.GamepadInfoTitle(m.cx) },
-						subtitle:    func() string { return locales.GamepadInfoSubtitle(m.cx) },
-					}),
+					core.Text{
+						Class:       "text-sm " + textMutedClass,
+						ContentFunc: func() string { return locales.GamepadInfoSubtitle(m.cx) },
+					},
 					m.capabilitiesList(),
 				}},
 			}}

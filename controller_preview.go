@@ -33,18 +33,19 @@ type controllerPreviewState struct {
 	ProductID uint16
 	Buttons   [gamepad.ButtonCount]float32
 	Axes      [gamepad.AxisCount]float32
-	// Gyro holds the rotation in degrees per second around X, Y and Z.
+	// Gyro holds the rotation in degrees per second around X, Y and Z, with x
+	// right, y up and z toward the player.
 	Gyro [3]float32
 }
 
 func (m *appModel) startControllerPreview() {
-	if m.controllerStop != nil || m.screen.Get() != screenGamepad || !hasDevice(m.connected.Get()) {
+	if m.controllerStop != nil || m.currentScreen() != screenGamepad || !hasDevice(m.connected.Get()) {
 		return
 	}
 	epoch := m.controllerEpoch
 	var frame func(time.Time)
 	frame = func(time.Time) {
-		if epoch != m.controllerEpoch || m.screen.Get() != screenGamepad || !hasDevice(m.connected.Get()) {
+		if epoch != m.controllerEpoch || m.currentScreen() != screenGamepad || !hasDevice(m.connected.Get()) {
 			if epoch == m.controllerEpoch {
 				m.controllerStop = nil
 			}

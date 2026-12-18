@@ -14,7 +14,7 @@ func (m *appModel) accountButton() core.Node {
 		func() *core.SVG { return lucide.CircleUserRound() },
 		func() string { return locales.AccountButton(m.cx) },
 		"sidebar-account-label",
-		func() bool { return m.screen.Get() == screenAccount },
+		func() bool { return m.currentScreen() == screenAccount },
 		m.openAccount,
 	)
 }
@@ -23,9 +23,7 @@ func (m *appModel) accountButton() core.Node {
 func (m *appModel) accountScreen() core.Node {
 	return screens.Account(screens.AccountProps{
 		ScreenTestID: "account-screen",
-		TitleTestID:  "account-title",
 		FormTestID:   "account-form",
-		Title:        locales.AccountTitle(m.cx),
 		Subtitle:     locales.AccountSubtitle(m.cx),
 		SectionTitle: func() string {
 			if m.accountCreating.Get() {

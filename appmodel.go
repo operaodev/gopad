@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/operaodev/gopad/internal/application/usecases"
 	"github.com/operaodev/gopad/internal/domain"
@@ -69,17 +70,26 @@ const (
 	screenGamepadInformation
 	screenGamepadInfo
 	screenSettings
-	screenAccount
 	screenLanguage
 	screenTheme
-	screenConfigureJoysticks
-	screenConfigureTriggers
-	screenConfigureButtons
-	screenConfigureVibration
-	screenConfigureTurbo
-	screenConfigureLights
-	screenConfigureMacros
+	screenAccount
+	screenConfigure
 )
+
+// appRoute is one page of the main navigation stack. Exported fields keep the
+// routes JSON-serializable for NSGo's DevKeepNav development persistence.
+type appRoute struct {
+	Screen  appScreen
+	Section configui.Section
+}
+
+func mainRoute(screen appScreen) appRoute {
+	return appRoute{Screen: screen}
+}
+
+func configRoute(section configui.Section) appRoute {
+	return appRoute{Screen: screenConfigure, Section: section}
+}
 
 // appModel owns the Bluetooth service and the state shared by the app's
 // sections.
@@ -101,7 +111,7 @@ type appModel struct {
 	accountPassword *core.Signal[string]
 	accountConfirm  *core.Signal[string]
 	accountCreating *core.Signal[bool]
-	screen          *core.Signal[appScreen]
+	nav             *base.Nav[appRoute]
 	language        *core.Signal[string]
 	themeMode       *core.Signal[string]
 	sidebarOpen     *core.Signal[bool]
@@ -161,7 +171,7 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 		accountPassword: core.NewSignal(cx, ""),
 		accountConfirm:  core.NewSignal(cx, ""),
 		accountCreating: core.NewSignal(cx, false),
-		screen:          core.NewSignal(cx, screenConnection),
+		nav:             base.NewNav(cx, mainRoute(screenConnection)),
 		language:        core.NewSignal(cx, savedLanguage),
 		themeMode:       core.NewSignal(cx, savedTheme),
 		sidebarOpen:     core.NewSignal(cx, true),
@@ -208,7 +218,7 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			m.scanning.Set(false)
 			m.notice.Set(notice{})
 			m.loadCapabilities()
-			if m.screen.Get() == screenGamepad {
+			if m.currentScreen() == screenGamepad {
 				m.startControllerPreview()
 			}
 		})
@@ -226,7 +236,7 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 			m.canceling.Set(false)
 			m.resetCapabilities()
 			if m.configuringController() {
-				m.screen.Set(screenGamepad)
+				m.resetToGamepadRoute()
 			}
 			m.resumeScanning()
 		})
@@ -263,6 +273,63 @@ func newAppModel(cx *core.Scope, service deviceConnector) *appModel {
 
 // view returns the app's root view.
 func (m *appModel) view() core.Node { return m.home() }
+
+// currentRoute returns the top route of the navigation stack.
+func (m *appModel) currentRoute() appRoute {
+	routes := m.nav.Routes()
+	if len(routes) == 0 {
+		return mainRoute(screenConnection)
+	}
+	return routes[len(routes)-1]
+}
+
+// currentScreen returns the top page of the navigation stack.
+func (m *appModel) currentScreen() appScreen {
+	return m.currentRoute().Screen
+}
+
+// popRoute pops the top page and runs the side effects of revealing the page
+// underneath.
+func (m *appModel) popRoute() {
+	routes := m.nav.Routes()
+	if len(routes) <= 1 {
+		return
+	}
+	popped := routes[len(routes)-1]
+	m.nav.Pop(1)
+	m.afterRoutePopped(popped, m.currentRoute())
+}
+
+// afterRoutePopped restores the state of the revealed route when a page is
+// popped by a header button or by the platform's back gesture.
+func (m *appModel) afterRoutePopped(popped, now appRoute) {
+	if popped.Screen == screenConfigure {
+		m.configuration.StopStickTracking()
+		m.configuration.StopButtonCapture()
+	}
+	if now.Screen == screenGamepad {
+		m.configuration.StopStickTracking()
+		m.configuration.StopButtonCapture()
+		m.stopScanning()
+		m.resumeGamepadRoot()
+	}
+}
+
+// resumeGamepadRoot starts the preview and prefetch for the Gamepad page.
+func (m *appModel) resumeGamepadRoot() {
+	m.cx.Post(func() {
+		m.startControllerPreview()
+		m.prefetchGamepadData()
+	})
+}
+
+// resetToGamepadRoute returns to the Gamepad root when the controller
+// disconnects during configuration.
+func (m *appModel) resetToGamepadRoute() {
+	m.configuration.StopStickTracking()
+	m.configuration.StopButtonCapture()
+	m.nav.SetRoutes(mainRoute(screenGamepad))
+}
 
 // startScanning restarts discovery without blocking the engine.
 func (m *appModel) startScanning() {
@@ -402,7 +469,7 @@ func (m *appModel) closeProtocol() {
 // resumeScanning scans only while the connection screen is visible, Bluetooth
 // is on, and no connection is active or in progress.
 func (m *appModel) resumeScanning() {
-	if m.screen.Get() != screenConnection || m.bluetooth.Get() == bluetoothOff ||
+	if m.currentScreen() != screenConnection || m.bluetooth.Get() == bluetoothOff ||
 		hasDevice(m.connected.Get()) || hasDevice(m.connecting.Get()) {
 		m.stopScanning()
 		return
@@ -415,14 +482,12 @@ func (m *appModel) resumeScanning() {
 // openGamepad shows the gamepad status screen.
 func (m *appModel) openGamepad() {
 	m.configuration.StopStickTracking()
+	m.configuration.StopButtonCapture()
 	m.stopControllerPreview()
 	m.stopScanning()
-	m.screen.Set(screenGamepad)
+	m.nav.SetRoutes(mainRoute(screenGamepad))
 	// Let the screen change commit before the preview checks it.
-	m.cx.Post(func() {
-		m.startControllerPreview()
-		m.prefetchGamepadData()
-	})
+	m.resumeGamepadRoot()
 }
 
 // prefetchGamepadData asks for the controller capabilities and configuration
@@ -440,7 +505,7 @@ func (m *appModel) prefetchGamepadData() {
 
 // inGamepadSection reports whether the current screen belongs to Gamepad.
 func (m *appModel) inGamepadSection() bool {
-	switch m.screen.Get() {
+	switch m.currentScreen() {
 	case screenGamepad, screenGamepadInformation, screenGamepadInfo:
 		return true
 	default:
@@ -451,13 +516,7 @@ func (m *appModel) inGamepadSection() bool {
 // openGamepadInfo shows the controller characteristics from Information.
 func (m *appModel) openGamepadInfo() {
 	m.stopControllerPreview()
-	m.screen.Set(screenGamepadInfo)
-}
-
-// backFromGamepadInfo returns to Information without discarding an unsaved
-// draft.
-func (m *appModel) backFromGamepadInfo() {
-	m.screen.Set(screenGamepadInformation)
+	m.nav.Push(mainRoute(screenGamepadInfo))
 }
 
 // openGamepadInformation shows the brand, model and manual screen, loading the
@@ -465,7 +524,7 @@ func (m *appModel) backFromGamepadInfo() {
 func (m *appModel) openGamepadInformation() {
 	m.stopControllerPreview()
 	m.loadGamepadInformation()
-	m.screen.Set(screenGamepadInformation)
+	m.nav.Push(mainRoute(screenGamepadInformation))
 }
 
 func (m *appModel) loadGamepadInformation() {
@@ -539,7 +598,7 @@ func (m *appModel) openGamepadManual() {
 // may have enabled it outside the app.
 func (m *appModel) openConnection() {
 	m.stopControllerPreview()
-	m.screen.Set(screenConnection)
+	m.nav.SetRoutes(mainRoute(screenConnection))
 	canScan := !hasDevice(m.connected.Get()) && !hasDevice(m.connecting.Get())
 	if canScan && !m.scanning.Get() {
 		m.startScanning()
@@ -550,25 +609,19 @@ func (m *appModel) openConnection() {
 func (m *appModel) openSettings() {
 	m.stopControllerPreview()
 	m.stopScanning()
-	m.screen.Set(screenSettings)
+	m.nav.SetRoutes(mainRoute(screenSettings))
 }
 
 // openLanguageSettings shows the language options.
 func (m *appModel) openLanguageSettings() {
 	m.stopControllerPreview()
-	m.screen.Set(screenLanguage)
+	m.nav.Push(mainRoute(screenLanguage))
 }
 
 // openThemeSettings shows the theme options.
 func (m *appModel) openThemeSettings() {
 	m.stopControllerPreview()
-	m.screen.Set(screenTheme)
-}
-
-// showSettings returns to the settings list.
-func (m *appModel) showSettings() {
-	m.stopControllerPreview()
-	m.screen.Set(screenSettings)
+	m.nav.Push(mainRoute(screenTheme))
 }
 
 // openAccount shows the account screen.
@@ -577,7 +630,7 @@ func (m *appModel) openAccount() {
 	m.stopScanning()
 	m.accountCreating.Set(false)
 	m.accountConfirm.Set("")
-	m.screen.Set(screenAccount)
+	m.nav.SetRoutes(mainRoute(screenAccount))
 }
 
 // toggleSidebar expands or collapses the navigation rail.
@@ -715,7 +768,7 @@ func (m *appModel) disconnectDevice() {
 			m.canceling.Set(false)
 			m.resetCapabilities()
 			if m.configuringController() {
-				m.screen.Set(screenGamepad)
+				m.resetToGamepadRoute()
 			}
 			m.resumeScanning()
 		})

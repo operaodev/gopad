@@ -17,7 +17,6 @@ type SettingsItem struct {
 // SettingsProps describes the Settings screen without tying it to the app
 // model.
 type SettingsProps struct {
-	Title        string
 	Subtitle     string
 	SectionTitle string
 	Items        []SettingsItem
@@ -30,7 +29,6 @@ func Settings(props SettingsProps) core.Node {
 		cardClass    = "rounded border border-border bg-surface"
 		headerClass  = "border-b border-border px-4 py-3"
 		titleClass   = "text-sm font-semibold text-text"
-		pageTitle    = "text-xl font-semibold tracking-tight text-text"
 		pageSubtitle = "text-sm text-text-muted"
 	)
 	items := make([]core.Node, 0, len(props.Items))
@@ -46,10 +44,7 @@ func Settings(props SettingsProps) core.Node {
 	}
 	return core.Scroll{TestID: "settings-screen", Class: "min-h-0 flex-1", Children: []core.Node{
 		core.View{Class: pageClass, Children: []core.Node{
-			core.View{Class: "flex min-w-0 flex-1 flex-col gap-0.5", Children: []core.Node{
-				core.Text{TestID: "settings-title", Class: pageTitle, ContentFunc: func() string { return props.Title }},
-				core.Text{Class: pageSubtitle, ContentFunc: func() string { return props.Subtitle }},
-			}},
+			core.Text{Class: pageSubtitle, ContentFunc: func() string { return props.Subtitle }},
 			core.View{Class: cardClass, Children: []core.Node{
 				core.View{Class: headerClass, Children: []core.Node{
 					core.Text{Class: titleClass, ContentFunc: func() string { return props.SectionTitle }},

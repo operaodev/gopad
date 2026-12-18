@@ -4,7 +4,6 @@ import (
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
-	"github.com/operaodev/gopad/ui/components"
 )
 
 // ConnectionNotice is a warning shown above the connection cards.
@@ -33,8 +32,6 @@ type ConnectingDevice struct {
 // ConnectionProps describes the connection screen without an app model.
 type ConnectionProps struct {
 	ScreenTestID string
-	TitleTestID  string
-	Title        string
 	Subtitle     string
 
 	Notice     func() *ConnectionNotice
@@ -53,16 +50,17 @@ type ConnectionProps struct {
 // Connection renders the connected, connecting and nearby device cards.
 func Connection(props ConnectionProps) core.Node {
 	const (
-		pageClass   = "mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-6"
-		cardClass   = "rounded border border-border bg-surface"
-		headerClass = "border-b border-border px-4 py-3"
-		cardTitle   = "text-sm font-semibold text-text"
-		rowClass    = "flex items-center gap-3 px-4 py-3"
-		titleClass  = "truncate text-sm font-semibold text-text"
-		detailClass = "truncate text-xs text-text-muted"
-		actionClass = "shrink-0 rounded border border-border px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-surface-hover disabled:opacity-50"
-		dangerClass = "shrink-0 rounded border border-danger-border px-3 py-1.5 text-xs font-medium text-danger-text transition-colors hover:bg-danger-hover"
-		noticeClass = "flex items-start gap-2 rounded border border-danger-notice-border bg-danger-surface px-4 py-3"
+		pageClass    = "mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-6"
+		pageSubtitle = "text-sm text-text-muted"
+		cardClass    = "rounded border border-border bg-surface"
+		headerClass  = "border-b border-border px-4 py-3"
+		cardTitle    = "text-sm font-semibold text-text"
+		rowClass     = "flex items-center gap-3 px-4 py-3"
+		titleClass   = "truncate text-sm font-semibold text-text"
+		detailClass  = "truncate text-xs text-text-muted"
+		actionClass  = "shrink-0 rounded border border-border px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-surface-hover disabled:opacity-50"
+		dangerClass  = "shrink-0 rounded border border-danger-border px-3 py-1.5 text-xs font-medium text-danger-text transition-colors hover:bg-danger-hover"
+		noticeClass  = "flex items-start gap-2 rounded border border-danger-notice-border bg-danger-surface px-4 py-3"
 	)
 	icon := func() *core.SVG {
 		if props.Icon != nil {
@@ -223,11 +221,7 @@ func Connection(props ConnectionProps) core.Node {
 	}}
 	return core.Scroll{TestID: props.ScreenTestID, Class: "min-h-0 flex-1", Children: []core.Node{
 		core.View{Class: pageClass, Children: []core.Node{
-			components.PageHeader(components.HeaderProps{
-				TitleTestID: props.TitleTestID,
-				Title:       func() string { return props.Title },
-				Subtitle:    func() string { return props.Subtitle },
-			}),
+			core.Text{Class: pageSubtitle, ContentFunc: func() string { return props.Subtitle }},
 			notice,
 			connected,
 			connecting,

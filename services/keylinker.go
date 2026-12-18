@@ -12,12 +12,20 @@ import (
 
 const keyLinkerNotifyBuffer = 256
 
+func init() {
+	registerProtocol(ProtocolKeyLinker, openKeyLinkerProtocol)
+}
+
 // keyLinkerTransport adapts the connected SimpleBLE peripheral to GoLinker's
 // frame transport.
 type keyLinkerTransport struct {
-	peripheral    *ble.Peripheral
-	writeRequest  bool
-	notifications chan []byte
+	peripheral     *ble.Peripheral
+	serviceUUID    string
+	writeCharUUID  string
+	notifyCharUUID string
+	writeRequest   bool
+	serviceUUIDs   []string
+	notifications  chan []byte
 
 	mu     sync.RWMutex
 	closed bool
@@ -35,22 +43,48 @@ func newKeyLinkerTransport(peripheral *ble.Peripheral) (*keyLinkerTransport, err
 		return nil, fmt.Errorf("read GATT services: %w", err)
 	}
 
-	var canWriteRequest, canWriteCommand, canNotify, canIndicate bool
+	serviceUUIDs := make([]string, 0, len(gatt))
 	for _, service := range gatt {
-		if !strings.EqualFold(service.UUID, golinker.ServiceUUID) {
+		serviceUUIDs = append(serviceUUIDs, service.UUID)
+	}
+
+	var (
+		serviceUUID, writeUUID, notifyUUID string
+		canWriteRequest, canWriteCommand   bool
+		canNotify, canIndicate             bool
+	)
+	for _, service := range gatt {
+		if !golinker.IsCompatibleService(service.UUID) {
 			continue
 		}
 
+		var (
+			serviceWriteUUID, serviceNotifyUUID string
+			writeRequest, writeCommand          bool
+			notify, indicate                    bool
+		)
 		for _, characteristic := range service.Characteristics {
-			switch {
-			case strings.EqualFold(characteristic.UUID, golinker.WriteCharUUID):
-				canWriteRequest = characteristic.CanWriteRequest
-				canWriteCommand = characteristic.CanWriteCommand
-			case strings.EqualFold(characteristic.UUID, golinker.NotifyCharUUID):
-				canNotify = characteristic.CanNotify
-				canIndicate = characteristic.CanIndicate
+			canWrite := characteristic.CanWriteRequest || characteristic.CanWriteCommand
+			canRead := characteristic.CanNotify || characteristic.CanIndicate
+			if canWrite && (serviceWriteUUID == "" || strings.EqualFold(characteristic.UUID, golinker.WriteCharUUID)) {
+				serviceWriteUUID = characteristic.UUID
+				writeRequest = characteristic.CanWriteRequest
+				writeCommand = characteristic.CanWriteCommand
+			}
+			if canRead && (serviceNotifyUUID == "" || strings.EqualFold(characteristic.UUID, golinker.NotifyCharUUID)) {
+				serviceNotifyUUID = characteristic.UUID
+				notify = characteristic.CanNotify
+				indicate = characteristic.CanIndicate
 			}
 		}
+
+		if serviceWriteUUID == "" || serviceNotifyUUID == "" {
+			continue
+		}
+		serviceUUID, writeUUID, notifyUUID = service.UUID, serviceWriteUUID, serviceNotifyUUID
+		canWriteRequest, canWriteCommand = writeRequest, writeCommand
+		canNotify, canIndicate = notify, indicate
+		break
 	}
 
 	if !canWriteRequest && !canWriteCommand {
@@ -61,16 +95,20 @@ func newKeyLinkerTransport(peripheral *ble.Peripheral) (*keyLinkerTransport, err
 	}
 
 	t := &keyLinkerTransport{
-		peripheral:    peripheral,
-		writeRequest:  canWriteRequest,
-		notifications: make(chan []byte, keyLinkerNotifyBuffer),
+		peripheral:     peripheral,
+		serviceUUID:    serviceUUID,
+		writeCharUUID:  writeUUID,
+		notifyCharUUID: notifyUUID,
+		writeRequest:   canWriteRequest,
+		serviceUUIDs:   serviceUUIDs,
+		notifications:  make(chan []byte, keyLinkerNotifyBuffer),
 	}
 	handler := func(value []byte) { t.deliver(value) }
 
 	if canNotify {
-		err = peripheral.Notify(golinker.ServiceUUID, golinker.NotifyCharUUID, handler)
+		err = peripheral.Notify(t.serviceUUID, t.notifyCharUUID, handler)
 	} else {
-		err = peripheral.Indicate(golinker.ServiceUUID, golinker.NotifyCharUUID, handler)
+		err = peripheral.Indicate(t.serviceUUID, t.notifyCharUUID, handler)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("subscribe to KeyLinker notifications: %w", err)
@@ -90,12 +128,16 @@ func (t *keyLinkerTransport) Write(ctx context.Context, frame []byte) error {
 		return golinker.ErrClosed
 	}
 	if t.writeRequest {
-		return t.peripheral.WriteRequest(golinker.ServiceUUID, golinker.WriteCharUUID, frame)
+		return t.peripheral.WriteRequest(t.serviceUUID, t.writeCharUUID, frame)
 	}
-	return t.peripheral.WriteCommand(golinker.ServiceUUID, golinker.WriteCharUUID, frame)
+	return t.peripheral.WriteCommand(t.serviceUUID, t.writeCharUUID, frame)
 }
 
 func (t *keyLinkerTransport) Notifications() <-chan []byte { return t.notifications }
+
+func (t *keyLinkerTransport) ServiceUUIDs() []string {
+	return append([]string(nil), t.serviceUUIDs...)
+}
 
 func (t *keyLinkerTransport) deliver(value []byte) {
 	t.mu.RLock()
@@ -112,7 +154,7 @@ func (t *keyLinkerTransport) deliver(value []byte) {
 
 func (t *keyLinkerTransport) Close() error {
 	t.closeOnce.Do(func() {
-		_ = t.peripheral.Unsubscribe(golinker.ServiceUUID, golinker.NotifyCharUUID)
+		_ = t.peripheral.Unsubscribe(t.serviceUUID, t.notifyCharUUID)
 		t.mu.Lock()
 		t.closed = true
 		close(t.notifications)
@@ -130,35 +172,7 @@ type keyLinkerSession struct {
 	caps     *ControllerCapabilities
 	capsErr  error
 
-	configMu      sync.Mutex
-	cachedButtons *golinker.ButtonMappings
-	cachedTurbo   *golinker.TurboSettings
-
-	layoutOnce sync.Once
-	layout     golinker.MacroLayout
-	layoutErr  error
-
 	closeOnce sync.Once
-}
-
-func cloneButtonMappings(in *golinker.ButtonMappings) *golinker.ButtonMappings {
-	if in == nil {
-		return nil
-	}
-	out := *in
-	out.Physical = append([]golinker.KeyCode(nil), in.Physical...)
-	out.Pairs = append([]golinker.ButtonMapping(nil), in.Pairs...)
-	return &out
-}
-
-func cloneTurboSettings(in *golinker.TurboSettings) *golinker.TurboSettings {
-	if in == nil {
-		return nil
-	}
-	out := *in
-	out.Supported = append([]golinker.KeyCode(nil), in.Supported...)
-	out.Keys = append([]golinker.TurboKey(nil), in.Keys...)
-	return &out
 }
 
 func openKeyLinkerProtocol(ctx context.Context, device *trackedDevice) (ProtocolSession, error) {
@@ -203,20 +217,20 @@ func (s *keyLinkerSession) Capabilities(ctx context.Context) (*ControllerCapabil
 	}
 
 	caps := *s.caps
-	caps.Buttons = append([]KeyCode(nil), s.caps.Buttons...)
-	caps.TurboKeys = append([]KeyCode(nil), s.caps.TurboKeys...)
+	caps.Buttons = append([]Button(nil), s.caps.Buttons...)
+	caps.TurboKeys = append([]Button(nil), s.caps.TurboKeys...)
 	caps.MacroSlotIDs = append([]int(nil), s.caps.MacroSlotIDs...)
 	caps.MacroNames = append([]string(nil), s.caps.MacroNames...)
 	return &caps, nil
 }
 
 func (s *keyLinkerSession) readCapabilities(ctx context.Context) (*ControllerCapabilities, error) {
-	info, err := s.device.Info(ctx)
+	info, err := s.device.ReadInfo(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read device info: %w", err)
 	}
 
-	features, err := s.device.Capabilities(ctx)
+	features, err := s.device.ReadCapabilities(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read capabilities: %w", err)
 	}
@@ -250,46 +264,37 @@ func (s *keyLinkerSession) readCapabilities(ctx context.Context) (*ControllerCap
 	for slot, present := range features.Macros {
 		if present {
 			caps.MacroSlotIDs = append(caps.MacroSlotIDs, slot)
-			caps.MacroNames = append(caps.MacroNames, golinker.MacroSlotName(slot))
+			caps.MacroNames = append(caps.MacroNames, MacroSlotName(slot))
 		}
 	}
 
-	if mappings, err := s.device.ReadButtonMappings(ctx); err == nil {
-		caps.Buttons = append([]KeyCode(nil), mappings.Physical...)
-		s.configMu.Lock()
-		s.cachedButtons = cloneButtonMappings(mappings)
-		s.configMu.Unlock()
+	if mapping, err := s.device.ReadButtonMapping(ctx); err == nil {
+		caps.Buttons = make([]Button, 0, len(mapping.Entries))
+		for _, entry := range mapping.Entries {
+			caps.Buttons = append(caps.Buttons, fromGoLinkerButton(entry.Input))
+		}
 	}
 
 	if features.Turbo {
-		if turbo, err := s.device.ReadTurboSettings(ctx); err == nil {
-			caps.TurboKeys = append([]KeyCode(nil), turbo.Supported...)
-			s.configMu.Lock()
-			s.cachedTurbo = cloneTurboSettings(turbo)
-			s.configMu.Unlock()
+		if turbo, err := s.device.ReadTurboMapping(ctx); err == nil {
+			caps.TurboKeys = make([]Button, 0, len(turbo.Entries))
+			for _, entry := range turbo.Entries {
+				caps.TurboKeys = append(caps.TurboKeys, fromGoLinkerButton(entry.Button))
+			}
 		}
 	}
 
 	return caps, nil
 }
 
-// FirmwareStatus queries the vendor service for the latest published firmware.
+// FirmwareStatus returns the latest published firmware for the controller.
+// GoLinker starts the lookup in the background when the session opens.
 func (s *keyLinkerSession) FirmwareStatus(ctx context.Context) (*FirmwareStatus, error) {
-	status, err := s.device.CheckFirmware(ctx)
+	status, err := s.device.ReadFirmware(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("check firmware: %w", err)
 	}
 	return &FirmwareStatus{Latest: status.LatestVersion, Updated: status.Updated}, nil
-}
-
-func (s *keyLinkerSession) macroLayout(ctx context.Context) (golinker.MacroLayout, error) {
-	s.layoutOnce.Do(func() {
-		s.layout, s.layoutErr = s.device.ReadMacroLayout(ctx)
-	})
-	if s.layoutErr != nil {
-		return nil, s.layoutErr
-	}
-	return s.layout, nil
 }
 
 func (s *keyLinkerSession) ReadConfig(ctx context.Context) (*ControllerConfig, error) {
@@ -298,143 +303,101 @@ func (s *keyLinkerSession) ReadConfig(ctx context.Context) (*ControllerConfig, e
 		return nil, err
 	}
 
-	s.configMu.Lock()
-	buttons := cloneButtonMappings(s.cachedButtons)
-	turbo := cloneTurboSettings(s.cachedTurbo)
-	s.configMu.Unlock()
-
 	config := &ControllerConfig{}
-	if buttons != nil {
-		config.Buttons = buttons
-	} else if config.Buttons, err = s.device.ReadButtonMappings(ctx); err != nil {
+	mapping, err := s.device.ReadButtonMapping(ctx)
+	if err != nil {
 		return nil, fmt.Errorf("buttons: %w", err)
 	}
+	buttons := fromGoLinkerButtonMapping(mapping)
+	config.Buttons = &buttons
+
 	if caps.JoystickLeft || caps.JoystickRight || caps.Joystick3D {
-		if config.Sticks, err = s.device.ReadStickSettings(ctx); err != nil {
+		sticks, err := s.device.ReadJoysticks(ctx)
+		if err != nil {
 			return nil, fmt.Errorf("sticks: %w", err)
 		}
+		converted := fromGoLinkerJoysticks(sticks)
+		config.Sticks = &converted
 	}
 	if caps.TriggerLeft || caps.TriggerRight {
-		if config.Triggers, err = s.device.ReadTriggerSettings(ctx); err != nil {
+		triggers, err := s.device.ReadTriggers(ctx)
+		if err != nil {
 			return nil, fmt.Errorf("triggers: %w", err)
 		}
+		converted := fromGoLinkerTriggers(triggers)
+		config.Triggers = &converted
 	}
 	if caps.Turbo {
-		if turbo != nil {
-			config.Turbo = turbo
-		} else if config.Turbo, err = s.device.ReadTurboSettings(ctx); err != nil {
+		turbo, err := s.device.ReadTurboMapping(ctx)
+		if err != nil {
 			return nil, fmt.Errorf("turbo: %w", err)
 		}
+		converted := fromGoLinkerTurboMapping(turbo)
+		config.Turbo = &converted
 	}
-	motors, err := s.device.ReadMotorConfig(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("motors: %w", err)
+	if caps.MotorCount > 0 {
+		vibration, err := s.device.ReadVibration(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("vibration: %w", err)
+		}
+		converted := fromGoLinkerVibration(vibration)
+		config.Vibration = &converted
 	}
-	config.Motors = &motors
 	if caps.LightZones > 0 {
-		if config.Lights, err = s.device.ReadLights(ctx); err != nil {
+		zones, err := s.device.ReadLightingZones(ctx)
+		if err != nil {
 			return nil, fmt.Errorf("lights: %w", err)
 		}
+		config.Lights = fromGoLinkerLightingZones(zones)
 	}
 	if caps.MacroSlots > 0 {
-		layout, err := s.macroLayout(ctx)
+		macros, err := s.device.ReadMacros(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("macros: %w", err)
 		}
-		config.MacroLayout = append(MacroLayout(nil), layout...)
-		slots := caps.MacroSlotIDs
-		if len(slots) == 0 {
-			for slot := 0; slot < caps.MacroSlots && slot < 8; slot++ {
-				slots = append(slots, slot)
-			}
-		}
-		for _, slot := range slots {
-			raw, err := s.device.ReadMacroRaw(ctx, slot)
-			if err != nil {
-				continue
-			}
-			macro, err := golinker.ParseMacro(raw, layout)
-			if err != nil || len(macro.Steps) == 0 {
-				continue
-			}
-			macro.Slot = slot
-			config.Macros = append(config.Macros, macro)
-		}
+		config.Macros = fromGoLinkerMacros(macros)
 	}
 	return config, nil
 }
 
 func (s *keyLinkerSession) ApplyConfig(ctx context.Context, config ControllerConfig) error {
 	if config.Buttons != nil {
-		if err := s.device.WriteButtonMappings(ctx, *config.Buttons); err != nil {
+		if err := s.device.WriteButtonMapping(ctx, toGoLinkerButtonMapping(*config.Buttons)); err != nil {
 			return fmt.Errorf("buttons: %w", err)
 		}
-		s.configMu.Lock()
-		s.cachedButtons = nil
-		s.configMu.Unlock()
 	}
 	if config.Sticks != nil {
-		sticks := *config.Sticks
-		if sticks.Raw == [15]byte{} {
-			if current, err := s.device.ReadStickSettings(ctx); err == nil {
-				sticks.Raw = current.Raw
-			}
-		}
-		if err := s.device.WriteStickSettings(ctx, sticks); err != nil {
+		if err := s.device.WriteJoysticks(ctx, toGoLinkerJoysticks(*config.Sticks)); err != nil {
 			return fmt.Errorf("sticks: %w", err)
 		}
 	}
 	if config.Triggers != nil {
-		triggers := *config.Triggers
-		if triggers.Raw == [15]byte{} {
-			if current, err := s.device.ReadTriggerSettings(ctx); err == nil {
-				triggers.Raw = current.Raw
-			}
-		}
-		if err := s.device.WriteTriggerSettings(ctx, triggers); err != nil {
+		if err := s.device.WriteTriggers(ctx, toGoLinkerTriggers(*config.Triggers)); err != nil {
 			return fmt.Errorf("triggers: %w", err)
 		}
 	}
 	if config.Turbo != nil {
-		turbo := *config.Turbo
-		if turbo.Raw == [14]byte{} {
-			if current, err := s.device.ReadTurboSettings(ctx); err == nil {
-				turbo.Raw = current.Raw
-			}
-		}
-		if err := s.device.WriteTurboSettings(ctx, turbo); err != nil {
+		if err := s.device.WriteTurboMapping(ctx, toGoLinkerTurboMapping(*config.Turbo)); err != nil {
 			return fmt.Errorf("turbo: %w", err)
 		}
-		s.configMu.Lock()
-		s.cachedTurbo = nil
-		s.configMu.Unlock()
 	}
-	if config.Motors != nil {
-		if err := s.device.WriteMotorConfig(ctx, *config.Motors); err != nil {
-			return fmt.Errorf("motors: %w", err)
+	if config.Vibration != nil {
+		if err := s.device.WriteVibration(ctx, toGoLinkerVibration(*config.Vibration)); err != nil {
+			return fmt.Errorf("vibration: %w", err)
 		}
 	}
 	if len(config.Lights) > 0 {
-		if err := s.device.WriteLights(ctx, config.Lights); err != nil {
+		if err := s.device.WriteLightingZones(ctx, toGoLinkerLightingZones(config.Lights)); err != nil {
 			return fmt.Errorf("lights: %w", err)
 		}
 	}
-	if len(config.Macros) > 0 {
-		var layout golinker.MacroLayout
-		for _, macro := range config.Macros {
-			macroLayout := macro.Layout
-			if len(macroLayout) == 0 {
-				if len(layout) == 0 {
-					var err error
-					if layout, err = s.macroLayout(ctx); err != nil {
-						return fmt.Errorf("macros: %w", err)
-					}
-				}
-				macroLayout = layout
+	for _, macro := range config.Macros {
+		if err := s.device.WriteMacro(ctx, toGoLinkerButton(macro.Button), toGoLinkerMacro(macro.Macro)); err != nil {
+			name := string(macro.Button)
+			if name == "" {
+				name = "macro"
 			}
-			if err := s.device.WriteMacro(ctx, macro, macroLayout); err != nil {
-				return fmt.Errorf("macro %s: %w", golinker.MacroSlotName(macro.Slot), err)
-			}
+			return fmt.Errorf("macro %s: %w", name, err)
 		}
 	}
 	return nil

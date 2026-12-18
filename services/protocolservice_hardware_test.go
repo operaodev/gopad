@@ -64,7 +64,7 @@ func TestProtocolHardware(t *testing.T) {
 		return
 	}
 	t.Logf("config: buttons=%d sticks=%v triggers=%v turbo=%v lights=%d macros=%d",
-		len(config.Buttons.Pairs), config.Sticks != nil, config.Triggers != nil,
+		len(config.Buttons.Entries), config.Sticks != nil, config.Triggers != nil,
 		config.Turbo != nil, len(config.Lights), len(config.Macros))
 }
 

@@ -4,78 +4,251 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	"github.com/operaodev/golinker"
+	"time"
 )
 
 // ErrNotConnected is returned when a protocol operation needs a connected
 // controller.
 var ErrNotConnected = errors.New("no controller connected")
 
-// The protocol API uses the shared configuration types. KeyLinker's GoLinker
-// types are aliased here so callers do not depend on the implementation
-// package.
-type (
-	KeyCode             = golinker.KeyCode
-	ButtonMapping       = golinker.ButtonMapping
-	ButtonMappings      = golinker.ButtonMappings
-	StickSideSettings   = golinker.StickSideSettings
-	StickSettings       = golinker.StickSettings
-	TriggerSideSettings = golinker.TriggerSideSettings
-	TriggerSettings     = golinker.TriggerSettings
-	AnalogCurve         = golinker.AnalogCurve
-	AnalogCurvePoint    = golinker.AnalogCurvePoint
-	AnalogCurvePreset   = golinker.AnalogCurvePreset
-	TurboMode           = golinker.TurboMode
-	TurboKey            = golinker.TurboKey
-	TurboSettings       = golinker.TurboSettings
-	MotorConfig         = golinker.MotorConfig
-	Light               = golinker.Light
-	MacroStep           = golinker.MacroStep
-	MacroLayout         = golinker.MacroLayout
-	Macro               = golinker.Macro
-)
+// Button identifies a controller button independently of the wire protocol.
+type Button string
 
 const (
-	KeyA         = golinker.KeyA
-	KeyB         = golinker.KeyB
-	KeyX         = golinker.KeyX
-	KeyY         = golinker.KeyY
-	KeyLB        = golinker.KeyLB
-	KeyRB        = golinker.KeyRB
-	KeyLT        = golinker.KeyLT
-	KeyRT        = golinker.KeyRT
-	KeySelect    = golinker.KeySelect
-	KeyStart     = golinker.KeyStart
-	KeyL3        = golinker.KeyL3
-	KeyR3        = golinker.KeyR3
-	KeyDpadDown  = golinker.KeyDpadDown
-	KeyDpadUp    = golinker.KeyDpadUp
-	KeyDpadRight = golinker.KeyDpadRight
-	KeyDpadLeft  = golinker.KeyDpadLeft
-	KeyHome      = golinker.KeyHome
-	KeyL3D       = golinker.KeyL3D
-	KeyR3D       = golinker.KeyR3D
-	KeyL4        = golinker.KeyL4
-	KeyR4        = golinker.KeyR4
-	KeyL5        = golinker.KeyL5
-	KeyR5        = golinker.KeyR5
-	KeyML        = golinker.KeyML
-	KeyMR        = golinker.KeyMR
-	KeySensor    = golinker.KeySensor
-	KeyNone      = golinker.KeyNone
+	ButtonA Button = "A"
+	ButtonB Button = "B"
+	ButtonX Button = "X"
+	ButtonY Button = "Y"
 
-	TurboNone      = golinker.TurboNone
-	TurboManual    = golinker.TurboManual
-	TurboAutomatic = golinker.TurboAutomatic
+	ButtonUp    Button = "Up"
+	ButtonDown  Button = "Down"
+	ButtonLeft  Button = "Left"
+	ButtonRight Button = "Right"
 
-	AnalogCurvePresetDefault = golinker.AnalogCurvePresetDefault
-	AnalogCurvePresetQuick   = golinker.AnalogCurvePresetQuick
-	AnalogCurvePresetSlow    = golinker.AnalogCurvePresetSlow
-	AnalogCurvePresetSmooth  = golinker.AnalogCurvePresetSmooth
-	AnalogCurvePresetFine    = golinker.AnalogCurvePresetFine
-	AnalogCurvePresetCustom  = golinker.AnalogCurvePresetCustom
+	ButtonL1 Button = "L1"
+	ButtonL2 Button = "L2"
+	ButtonL3 Button = "L3"
+	ButtonR1 Button = "R1"
+	ButtonR2 Button = "R2"
+	ButtonR3 Button = "R3"
+
+	ButtonPlus  Button = "Plus"
+	ButtonMinus Button = "Minus"
+
+	ButtonHome   Button = "Home"
+	ButtonL3D    Button = "L3D"
+	ButtonR3D    Button = "R3D"
+	ButtonL4     Button = "L4"
+	ButtonR4     Button = "R4"
+	ButtonL5     Button = "L5"
+	ButtonR5     Button = "R5"
+	ButtonML     Button = "ML"
+	ButtonMR     Button = "MR"
+	ButtonSensor Button = "Sensor"
+	ButtonNone   Button = "None"
 )
+
+// ButtonMappingEntry maps one physical input button to its output button.
+type ButtonMappingEntry struct {
+	Input  Button
+	Output Button
+}
+
+// ButtonMapping is the ordered Change Key table.
+type ButtonMapping struct {
+	Entries []ButtonMappingEntry
+}
+
+// AnalogCurve is one response curve as [x1, y1, x2, y2] in a 0..255 grid.
+// The response runs from (0, 0) through both points to (255, 255).
+type AnalogCurve [4]byte
+
+var (
+	AnalogCurveDefault = AnalogCurve{85, 85, 170, 170}
+	AnalogCurveQuick   = AnalogCurve{35, 35, 136, 204}
+	AnalogCurveSlow    = AnalogCurve{35, 35, 219, 145}
+	AnalogCurveSmooth  = AnalogCurve{142, 142, 220, 157}
+	AnalogCurveFine    = AnalogCurve{67, 67, 72, 106}
+)
+
+// Valid reports whether the control points are ordered and the response starts
+// at zero.
+func (c AnalogCurve) Valid() bool {
+	x1, y1, x2, y2 := c[0], c[1], c[2], c[3]
+	if x1 > x2 || y1 > y2 {
+		return false
+	}
+	return x1 != 0 || y1 == 0
+}
+
+// JoystickSide is one side of the stick profile.
+type JoystickSide struct {
+	Center   byte
+	Range    byte
+	Curve    AnalogCurve
+	ReverseX bool
+	ReverseY bool
+}
+
+// Joysticks is the persistent stick configuration.
+type Joysticks struct {
+	Left     JoystickSide
+	Right    JoystickSide
+	Exchange bool
+}
+
+// TriggerSide is one side of the trigger profile.
+type TriggerSide struct {
+	Center byte
+	Range  byte
+	Curve  AnalogCurve
+}
+
+// Triggers is the persistent trigger configuration.
+type Triggers struct {
+	Left     TriggerSide
+	Right    TriggerSide
+	Exchange bool
+}
+
+// TurboMode is the rapid-fire mode assigned to one button.
+type TurboMode string
+
+const (
+	TurboModeOff    TurboMode = "off"
+	TurboModeManual TurboMode = "manual"
+	TurboModeAuto   TurboMode = "auto"
+)
+
+// TurboSpeed is the rapid-fire rate.
+type TurboSpeed byte
+
+const (
+	TurboSpeedMin TurboSpeed = 1
+	TurboSpeedMax TurboSpeed = 30
+
+	TurboSpeedSlow   TurboSpeed = 10
+	TurboSpeedMedium TurboSpeed = 20
+	TurboSpeedQuick  TurboSpeed = 30
+)
+
+// TurboMappingEntry is the turbo mode assigned to one supported button.
+type TurboMappingEntry struct {
+	Button Button
+	Mode   TurboMode
+}
+
+// TurboMapping is the turbo configuration.
+type TurboMapping struct {
+	Entries []TurboMappingEntry
+	Speed   TurboSpeed
+}
+
+// RGB is a lighting color.
+type RGB struct {
+	R uint8
+	G uint8
+	B uint8
+}
+
+// Lighting is one lighting zone configuration.
+type Lighting struct {
+	Color      RGB
+	Breathing  bool
+	Brightness uint8
+	Speed      uint16
+}
+
+// LightingZones is the lighting configuration for every zone.
+type LightingZones struct {
+	Entries []Lighting
+}
+
+// Motor is one vibration motor intensity.
+type Motor struct {
+	Percent float64
+}
+
+// Vibration is the motor intensity and inactivity shutdown configuration.
+type Vibration struct {
+	Motors           []Motor
+	ShutdownAfter    time.Duration
+	ShutdownInfinite bool
+}
+
+// StickDirection is one of the eight analog directions, or Neutral.
+type StickDirection uint8
+
+const (
+	StickNeutral StickDirection = iota
+	StickUp
+	StickUpRight
+	StickRight
+	StickDownRight
+	StickDown
+	StickDownLeft
+	StickLeft
+	StickUpLeft
+)
+
+// MacroStep is one logical macro event: buttons and stick directions are held
+// for Duration, then released and the sequence waits Pause.
+type MacroStep struct {
+	Duration   time.Duration
+	Pause      time.Duration
+	Buttons    []Button
+	LeftStick  StickDirection
+	RightStick StickDirection
+}
+
+// Macro is one on-device macro.
+type Macro struct {
+	Loop   bool
+	Repeat time.Duration
+	Steps  []MacroStep
+}
+
+// MacroSlot binds a macro to its button-backed slot.
+type MacroSlot struct {
+	Button Button
+	Macro  Macro
+}
+
+// Macros is every macro reported by the controller.
+type Macros struct {
+	Entries []MacroSlot
+}
+
+// MacroSlotName returns the conventional name for macro slot 0..7.
+func MacroSlotName(slot int) string {
+	switch slot {
+	case 0, 1, 2, 3, 4, 5:
+		return fmt.Sprintf("M%d", slot+1)
+	case 6:
+		return "ML"
+	case 7:
+		return "MR"
+	default:
+		return fmt.Sprintf("macro-%d", slot)
+	}
+}
+
+// MacroSlotButton returns the button that identifies a macro slot. Slots 0..3
+// map to A, B, X and Y; extra firmware slots have no editable button id.
+func MacroSlotButton(slot int) Button {
+	switch slot {
+	case 0:
+		return ButtonA
+	case 1:
+		return ButtonB
+	case 2:
+		return ButtonX
+	case 3:
+		return ButtonY
+	default:
+		return ""
+	}
+}
 
 // ControllerCapabilities describes what a connected controller exposes.
 type ControllerCapabilities struct {
@@ -93,7 +266,7 @@ type ControllerCapabilities struct {
 	TriggerLeft  bool
 	TriggerRight bool
 
-	Buttons   []KeyCode
+	Buttons   []Button
 	ChangeKey bool
 
 	MotorCount int
@@ -105,7 +278,7 @@ type ControllerCapabilities struct {
 	LightZones int
 
 	Turbo     bool
-	TurboKeys []KeyCode
+	TurboKeys []Button
 
 	Gyroscope bool
 	EQ        bool
@@ -116,15 +289,13 @@ type ControllerCapabilities struct {
 // ControllerConfig is the full controller configuration. A nil section means
 // "leave this setting unchanged" when passed to ApplyConfig.
 type ControllerConfig struct {
-	Buttons  *ButtonMappings
-	Sticks   *StickSettings
-	Triggers *TriggerSettings
-	Turbo    *TurboSettings
-	Motors   *MotorConfig
-	Lights   []Light
-	Macros   []Macro
-	// MacroLayout is read-only context for editing macros; ApplyConfig ignores it.
-	MacroLayout MacroLayout
+	Buttons   *ButtonMapping
+	Sticks    *Joysticks
+	Triggers  *Triggers
+	Turbo     *TurboMapping
+	Vibration *Vibration
+	Lights    []Lighting
+	Macros    []MacroSlot
 }
 
 // FirmwareStatus is the controller's firmware compared with the latest
@@ -154,10 +325,14 @@ type RawRequester interface {
 // protocolOpener builds the session for a detected protocol.
 type protocolOpener func(context.Context, *trackedDevice) (ProtocolSession, error)
 
-// protocolOpeners is the protocol registry. Add new protocols here; existing
-// implementations do not change.
-var protocolOpeners = map[Protocol]protocolOpener{
-	ProtocolKeyLinker: openKeyLinkerProtocol,
+// protocolOpeners is the protocol registry. Each protocol implementation
+// registers its opener from its own file so this package stays protocol
+// agnostic.
+var protocolOpeners = map[Protocol]protocolOpener{}
+
+// registerProtocol adds a protocol implementation to the registry.
+func registerProtocol(protocol Protocol, opener protocolOpener) {
+	protocolOpeners[protocol] = opener
 }
 
 // OpenProtocol opens a configuration session for the connected controller.

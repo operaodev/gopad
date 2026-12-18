@@ -192,29 +192,29 @@ var protocolOpeners = map[Protocol]protocolOpener{
 
 Adding a protocol means adding its constant, an opener and a `ProtocolSession` implementation. Existing sessions do not change.
 
-`ControllerCapabilities` summarizes what the controller exposes: model, firmware version, joysticks, triggers, buttons, motors, macro slots and names, light zones, turbo, gyroscope, EQ and NFC. It also carries the controller's `VID`/`PID`.
+`ControllerCapabilities` summarizes what the controller exposes: model, firmware version, joysticks, triggers, buttons (as golinker `Button` values), motors, macro slots and names, light zones, turbo, gyroscope, EQ and NFC. It also carries the controller's `VID`/`PID`.
 
-`FirmwareStatus` is read separately because it queries the KeyLinker product service. The UI can render the local capabilities immediately while the firmware cells are loading.
+`FirmwareStatus` is read separately because it waits for the background lookup GoLinker starts in `Open`. The UI can render the local capabilities immediately while the firmware cells are loading.
 
-`ControllerConfig.MacroLayout` is read-only editing context returned by `ReadConfig`; `ApplyConfig` ignores it. It lets the app render macro step keys before any macro exists.
+`protocolservice.go` defines GoPad's protocol-agnostic configuration contract and the protocol registry; it does not import golinker. Each protocol implementation registers its opener with `registerProtocol` and translates between its library's types and these shared types (the KeyLinker adapter does this in `keylinker.go` and `keylinker_convert.go`), so the UI never changes when another protocol is added.
 
 `ControllerConfig` uses nil sections to mean **leave unchanged**:
 
 ```go
 type ControllerConfig struct {
- Buttons  *ButtonMappings
- Sticks   *StickSettings
- Triggers *TriggerSettings
- Turbo    *TurboSettings
- Motors   *MotorConfig
- Lights   []Light
- Macros   []Macro
+ Buttons   *ButtonMapping
+ Sticks    *Joysticks
+ Triggers  *Triggers
+ Turbo     *TurboMapping
+ Vibration *Vibration
+ Lights    []Lighting
+ Macros    []MacroSlot
 }
 ```
 
-`ApplyConfig` writes only the non-nil sections and includes **macros** from the start. For sticks, triggers and turbo it reads the current settings first to preserve firmware bytes that are not decoded yet. Macro writes reuse the controller's macro layout. A macro step is a hold followed by an optional release pause; the wire writer emits the required no-button release row. GoPad saves hardware macros as one-shot because the loop header bytes are not decoded.
+`ApplyConfig` writes only the provided sections through golinker's `WriteButtonMapping`, `WriteJoysticks`, `WriteTriggers`, `WriteTurboMapping`, `WriteVibration`, `WriteLightingZones` and `WriteMacro` calls. GoLinker validates every write against the capabilities and layout it cached during `Open` and preserves undecoded raw bytes and flag bits itself. Macros are written by `MacroSlot.Button` (slots 0-3 map to A, B, X and Y). A macro step is a hold followed by an optional release pause; GoPad saves hardware macros as one-shot (`Loop = false`, `Repeat = 0`).
 
-The KeyLinker implementation lives in `keylinker.go` and adapts SimpleBLE characteristics to GoLinker's transport. It subscribes to notifications, writes encrypted frames, and closes the session on disconnect without owning the BLE connection.
+The KeyLinker implementation lives in `keylinker.go`. It adapts SimpleBLE characteristics to GoLinker's `Transport` (`Write`, `Notifications`, `ServiceUUIDs`), discovers the writable and notifying characteristics of the primary or alternate service, subscribes to notifications, and closes the session on disconnect without owning the BLE connection. `golinker.Open` performs the handshake and caches info, capabilities and every feature; the session's `Read*`/`Write*` methods delegate to those high-level calls.
 
 ## Errors
 
@@ -269,4 +269,7 @@ GOPAD_PROTOCOL_HARDWARE=1 go test ./services -run TestProtocolHardware -v
 ## Files
 
 - `deviceservice.go` — service implementation, protocol map and detection helpers.
+- `protocolservice.go` — protocol registry and shared session/config types.
+- `keylinker.go` — KeyLinker SimpleBLE transport and GoLinker session adapter.
+- `keylinker_convert.go` — translation between GoLinker and the agnostic `services` types.
 - `deviceservice_test.go` — unit and hardware tests.

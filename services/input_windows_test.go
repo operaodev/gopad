@@ -83,7 +83,7 @@ func TestSwitchProReportRejectsOtherReports(t *testing.T) {
 func TestSwitchProMotionParsing(t *testing.T) {
 	data := make([]byte, 49)
 	data[0] = 0x30
-	// All three samples carry the same rotation: 2000, -1000 and 500 °/s.
+	// All three samples carry the same raw rotation: 13371, -6686 and 3343.
 	for _, offset := range []int{19, 31, 43} {
 		writeInt16LE(data[offset:], 13371)
 		writeInt16LE(data[offset+2:], -6686)
@@ -94,10 +94,12 @@ func TestSwitchProMotionParsing(t *testing.T) {
 	if !ok {
 		t.Fatal("motion report rejected")
 	}
+	// Raw -> degrees per second at 0.070 °/s per digit, rotated from Nintendo's
+	// frame (x forward, y left, z up) to x right, y up, z toward the player.
 	for axis, want := range map[string]struct{ got, want float64 }{
-		"X": {float64(motion.GyroX), 2000},
-		"Y": {float64(motion.GyroY), -1000},
-		"Z": {float64(motion.GyroZ), 500},
+		"X": {float64(motion.GyroX), 6686 * 0.070},
+		"Y": {float64(motion.GyroY), 3343 * 0.070},
+		"Z": {float64(motion.GyroZ), -13371 * 0.070},
 	} {
 		if math.Abs(want.got-want.want) > 1 {
 			t.Fatalf("gyro %s = %.1f, want %.1f", axis, want.got, want.want)

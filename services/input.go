@@ -23,7 +23,8 @@ func isNintendoPad(pad gamepad.Pad) bool {
 	return pad.VendorID == nintendoVendorID && pad.ProductID == nintendoProProductID
 }
 
-// ControllerMotion is the controller's live rotation in degrees per second.
+// ControllerMotion is the controller's live rotation in degrees per second,
+// with x right, y up and z toward the player.
 type ControllerMotion struct {
 	GyroX float32
 	GyroY float32

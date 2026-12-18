@@ -572,25 +572,34 @@ func switchProPad(data []byte) (gamepad.Pad, bool) {
 }
 
 // switchProMotion decodes the gyroscope of a standard 0x30 Switch Pro report.
-// The report carries three IMU samples; their average is the latest motion.
+// The report carries three IMU samples; their average is the latest motion in
+// degrees per second in the engine's sensor frame: x right, y up, z toward the
+// player.
 func switchProMotion(data []byte) (ControllerMotion, bool) {
 	if len(data) < 49 || data[0] != 0x30 {
 		return ControllerMotion{}, false
 	}
-	// Nintendo reports 13371 raw units per 2000 degrees per second.
-	const gyroScale = float32(2000.0 / 13371.0)
+	// The LSM6DS3 runs at ±2000 °/s; STMicro's saturation-free sensitivity is
+	// 70 millidegrees per second per digit.
+	const gyroScale = float32(0.070)
 	const samples = 3
-	var motion ControllerMotion
-	for sample := 0; sample < samples; sample++ {
+	var x, y, z float32
+	for sample := range samples {
 		offset := 19 + sample*12
-		motion.GyroX += float32(readInt16LE(data[offset:])) * gyroScale
-		motion.GyroY += float32(readInt16LE(data[offset+2:])) * gyroScale
-		motion.GyroZ += float32(readInt16LE(data[offset+4:])) * gyroScale
+		x += float32(readInt16LE(data[offset:]))
+		y += float32(readInt16LE(data[offset+2:]))
+		z += float32(readInt16LE(data[offset+4:]))
 	}
-	motion.GyroX /= samples
-	motion.GyroY /= samples
-	motion.GyroZ /= samples
-	return motion, true
+	x /= samples
+	y /= samples
+	z /= samples
+	// Nintendo's controller frame points x toward the triggers, y left and z up
+	// out of the face buttons; rotate it into the engine's sensor frame.
+	return ControllerMotion{
+		GyroX: -y * gyroScale,
+		GyroY: z * gyroScale,
+		GyroZ: -x * gyroScale,
+	}, true
 }
 
 func readInt16LE(data []byte) int16 {

@@ -6,15 +6,15 @@ Instructions for coding agents working in this repository.
 
 GoPad is a desktop/mobile gamepad configuration app built with **NSGo** (`github.com/nsgo-dev/nsgo`) and **SimpleBLE**. It discovers Bluetooth Low Energy controllers, identifies the KeyLinker protocol, connects to compatible devices, and lets the user manage the connection, language and theme.
 
-The app lives in `gopad/` and is a single Go module:
+The project is a single Go module at the repository root:
 
 - Module: `github.com/operaodev/gopad`
-- Go: `1.27.4`
-- NSGo: `v0.5.0`
+- Go: `1.27.5`
+- NSGo: `v0.7.0`
 - UI package: `package main`
-- Device integration package: `gopad/services`
+- Device integration package: `services` (`github.com/operaodev/gopad/services`)
 
-Run every command from `gopad/`.
+Run every command from the repository root.
 
 ## Commands
 
@@ -37,7 +37,7 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | --- | --- |
 | `app.go` | Entry point: sets the theme and starts the app model in a 980×760 window. |
 | `appmodel.go` | Shared `appModel`: signals, screens, scanning/connection lifecycle, language and theme persistence, and the configuration model wiring. |
-| `home.go` | App shell: sidebar, sidebar items/toggle and `mainContent` switch. |
+| `home.go` | App shell: sidebar, sidebar items/toggle and the `base.Nav` stack rendered through `ui.NavPage`/`ui.NavHeader`. |
 | `gamepad.go` | Gamepad section: sidebar entry, status screen, available options, characteristics list and connected/off icon. |
 | `configuration.go` | Controller configuration navigation, dark sidebar and screen shell. |
 | `ui/screens/configuration/` | Configuration editors (sticks, triggers, buttons, vibration, turbo, lights, macros), draft/save state, key palettes, stick tracking and rumble preview. |
@@ -46,7 +46,7 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 | `settings.go` | Settings, language and theme screens, plus shared settings rows/options. |
 | `account.go` | Account section: sidebar entry, email/password form and sign-in/create-account actions. |
 | `components.go` | Shared `cardClass`, `cardHeaderClass`, primary/secondary buttons. |
-| `ui/components/` | Pure reusable pieces with props and callbacks, such as tabs, numeric steppers and option rows. |
+| `ui/components/` | Pure reusable pieces with props and callbacks, such as tabs, numeric steppers, option rows and direction pads. |
 | `ui/icons/` | Controller key icons (A/B/X/Y, bumpers, triggers and d-pad) shared by the preview and editors. |
 | `ui/screens/` | Screen shells and layouts that do not own app state: Connection, Gamepad, Configuration, Settings, Language, Theme and Account. |
 | `ui/theme/` | Light and dark palettes, the app theme and shared style tokens. |
@@ -66,15 +66,16 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 ### State and rendering
 
 - `appModel` owns all shared state. Signals come from `core` (`core.NewSignal`, `core.NewCollection`).
-- Screens are selected with the `screen` signal: `screenConnection`, `screenGamepad`, `screenGamepadInformation`, `screenGamepadInfo`, `screenSettings`, `screenAccount`, `screenLanguage`, `screenTheme` and the `screenConfigure*` controller options.
-- **Configure** collapses the main sidebar to its icon rail and shows a second, tinted sidebar with Joysticks, Triggers, Buttons, Vibration, Turbo, Lights and Macros. Its page back button returns to the Gamepad screen and restores the main sidebar. The editors and configuration state live in `ui/screens/configuration`; `appModel` only wires live services and navigation through `configuration.ModelProps`.
+- Navigation is a `base.NewNav[appRoute]` stack in `appModel` (`m.nav`). Main sidebar sections use `nav.SetRoutes` with a root `appRoute{Screen: ...}`; subpages (Gamepad Information/Characteristics, Language/Theme, Configuration) use `nav.Push`; configuration options switch in place with `nav.Replace(configRoute(section))` so Back always returns to Gamepad. Back buttons use `popRoute`/`nav.Pop(1)`, system back pops the stack and `OnDismiss` runs `afterRoutePopped`. Side effects (preview, scanning, stick tracking, button capture, `Reset`/`Ensure`, `OnDismiss`) are synced from the top route.
+- **Configure** is one route `screenConfigure` whose `appRoute.Section` selects Joysticks, Triggers, Buttons, Vibration, Turbo, Lights or Macros. It collapses the main sidebar to its icon rail and shows a second tinted sidebar; its back button pops the configuration route and the main sidebar expands again. The editors and configuration state live in `ui/screens/configuration`; `appModel` only wires live services and navigation through `configuration.ModelProps`.
 - The main sidebar has no app/dashboard entry: Gamepad, Connection, Settings and Account are the top-level sections.
 - Configuration reads `ReadConfig` once per session into a saved baseline and an editable draft. Each screen saves only its own `ControllerConfig` section; **Restablecer** restores that section from the saved baseline.
 - Every configuration screen has a fixed footer with **Restablecer** and **Guardar** aligned right. Saving is disabled while clean, invalid or in flight.
-- Joystick and trigger curves are `services.AnalogCurve`, golinker's two control points stored as `[x1, y1, x2, y2]` in the 0..255 grid, exactly like KeyLinker. The line runs from `(0,0)` through both points to `(255,255)`; both points drag in X and Y while staying ordered. Use `WithFirst`/`WithSecond` and `Valid` from golinker. Each curve has a preset select (**Default**, **Quick**, **Slow**, **Smooth**, **Fine**, **Custom**) whose values come from `AnalogCurvePreset`; dragging a point switches it to **Custom**.
-- Macro editing follows `golinker` limits: 1–16 steps, 20 ms minimum, 5 ms increments, and keys restricted to `MacroLayout`. Each button step is written as a hold row followed by a no-button release/pause row. GoPad writes macros as one-shot (`Loop = 0`); the undecoded loop bytes are not exposed. Slots switch through a tab bar; steps are compact rows and open a dialog for buttons, hold and pause, so the old button matrix is gone.
-- **Buttons** lists every physical pair as source → output. Pressing a row opens a dialog that captures the next controller button, with a palette fallback for outputs that cannot be pressed. **Turbo** shows only the supported buttons with the Fluent A/B/X/Y and trigger icons, cycling Off → Manual → Automatic; global keys stay in the stored settings but are not edited. **Lights** hides the zone picker for a single zone, uses square zone tabs for several, and edits color with an HSV area, a hue slider and the R/G/B sliders.
-- `mainContent` renders the current screen through `core.Dynamic`.
+- Joystick and trigger curves are `services.AnalogCurve`, golinker's two control points stored as `[x1, y1, x2, y2]` in the 0..255 grid, exactly like KeyLinker. The line runs from `(0,0)` through both points to `(255,255)`; both points drag in X and Y while staying ordered. `Valid` comes from golinker; the editing helpers (`AnalogCurvePreset`, `AnalogCurvePoint`, `AnalogCurvePresetOf`, `withFirstCurve`/`withSecondCurve`) live in `ui/screens/configuration/curve.go`, with preset curve values re-exported as `services.AnalogCurveDefault`…`AnalogCurveFine`. Each curve has a preset select (**Default**, **Quick**, **Slow**, **Smooth**, **Fine**, **Custom**); dragging a point switches it to **Custom**.
+- `protocolservice.go` defines GoPad's protocol-agnostic configuration contract: `Button`, `ButtonMapping`/`ButtonMappingEntry`, `Joysticks`/`JoystickSide` (`Exchange`, `ReverseX/ReverseY`), `Triggers`/`TriggerSide`, `TurboMapping` (entries plus `TurboSpeed` 1..30), `Vibration` (`Motors` with `Percent` 0..1, `ShutdownAfter`, `ShutdownInfinite`), `Lighting`, `Macro`/`MacroSlot`, `ControllerCapabilities` and `ControllerConfig`. The UI depends only on these types; adding or changing a protocol means implementing a `ProtocolSession` adapter (see `keylinker.go` and `keylinker_convert.go`) and registering its opener with `registerProtocol`, without changing UI code or exposing protocol wire codes to it.
+- Macro editing follows `golinker` limits: 1-16 steps, 20 ms minimum, 5 ms increments, and keys restricted to GoPad's local `MacroLayout` default palette (golinker no longer exports the firmware layout). Each step can hold buttons, the left and right sticks' eight directions, and the d-pad; d-pad diagonals become two adjacent direction bits. Each event step is written as a hold row followed by a no-button release/pause row. GoPad writes macros as one-shot (`Loop = false`, `Repeat = 0`). Slots switch through a tab bar and only A/B/X/Y-backed slots are editable because `WriteMacro(ctx, button, macro)` addresses slots by button. A **Clear macro** action resets the selected slot to one empty step; steps are compact rows and open a dialog for buttons, directions, hold and pause, so the old button matrix is gone. Each row has a trash button and the step editor has another; both ask for confirmation. The step editor closes from its X button, Escape, or the backdrop. Hold and pause steppers disable their minus at the minimum (20 ms hold, 0 ms pause).
+- **Buttons** lists every physical entry as source → output, and lights the source in accent while the shared live input service reports that button pressed. Pressing a row opens a dialog that captures the next controller button, with a palette fallback for outputs that cannot be pressed. **Turbo** shows the supported mapping entries with the Fluent A/B/X/Y and trigger icons, cycling Off → Manual → Automatic; global keys are not part of the new mapping type. **Lights** hides the zone picker for a single zone, uses square zone tabs for several, and edits color with an HSV area, a hue slider and the R/G/B sliders.
+- `mainContent` renders `m.nav.Stack` (an `core.Stack` internally) and `pageForRoute` wraps each page with `ui.NavPage` + `ui.NavHeader`; page titles use `TitleFunc`, and subpages pass `OnBack`/`BackLabel` for the header back button. Do not build page headers from views in navigation pages.
 - Use reactive fields for UI that changes: `ClassFunc`, `StyleFunc`, `ContentFunc`, `SVGFunc`, `core.Show`, `core.Dynamic`.
 - Reading `m.cx.Env().Window()` or a signal inside those functions tracks changes. Do **not** read signals eagerly while building a static node unless the value is intentionally fixed at mount.
 - Sidebar responsiveness is derived from window width (`sidebarNarrow`, `sidebarExpanded`); below 640 px the sidebar collapses and the toggle is hidden.
@@ -91,7 +92,7 @@ Screenshots are written to `.nsgo/test/screenshots/<target>/<locale>/` and are i
 - Use `m.activeSurfaceStyle()` for selected sidebar rows, options and open triggers.
 - Use `lucide` icons; the app already imports `github.com/nsgo-dev/nsgo/icons/lucide`.
 - Keep light and dark variants together in class strings, e.g. `text-[#1b2838] dark:text-[#c6d4df]`.
-- Main sections (**Gamepad**, **Connection**, **Settings**) build `pageHeader` without a back button; subsections such as Information, Characteristics, controller configuration, language and theme keep it.
+- Main sections (**Gamepad**, **Connection**, **Settings**) are root pages without a header back button; subsections such as Information, Characteristics, controller configuration, language and theme are pushed pages whose `ui.NavHeader`/system header shows the back button. Titles live in `ui.NavHeader`; subtitles and body copy render inside the page content.
 - Add stable `TestID`s for controls and screens. Tests select with `id:`, `label:` and `text:`.
 - **UI readability:** write one field per line in every `core` struct literal. Put screen text literals (`TestID`, `Class`, labels) in a local `const`/`var` block at the top of the builder and use those names in the layout tree. Keep builders returning `core.Node`, and pass icon/locale functions directly instead of wrapping them in one-line closures; do not couple UI data to services or state.
 - Keep accessibility metadata (`LabelFunc`, `Role`, `Selected`, `LiveRegion`) when editing controls.
@@ -116,8 +117,8 @@ Never edit `locales/catalog_gen.go` by hand; it is generated. Keep Spanish and E
 - `Close` is final and releases adapters/peripherals.
 - Callbacks run outside the service lock (on SimpleBLE's event goroutine). Keep them short and hand work to the app via `cx.Post`.
 - `OpenProtocol` selects a `ProtocolSession` from the connected device's detected protocol. Register new protocols in `protocolOpeners`; never branch on protocols inside existing sessions.
-- `ControllerConfig` uses nil sections to mean "leave unchanged"; `ApplyConfig` writes only non-nil sections and already includes macros.
-- Firmware checks live in `golinker.CheckFirmware` / `FetchFirmware`; `FirmwareStatus` is read separately from `Capabilities`, so the characteristics list renders while the vendor API is still loading.
+- `ControllerConfig` uses nil sections (and empty `Lights`/`Macros`) to mean "leave unchanged"; `ApplyConfig` writes only the provided sections through golinker's `Write*` methods and includes macros as `[]services.MacroSlot`.
+- `golinker.Open` performs the handshake, loads device info, capabilities and every feature cache, and starts the firmware HTTP lookup in the background. `FirmwareStatus` calls `ReadFirmware`, which waits for that lookup, so it is read separately from `Capabilities` and the characteristics list renders while the vendor API is still loading. `keylinker.go` adapts SimpleBLE (`ServiceUUIDs`, write/notify characteristic discovery, both primary and alternate services), registers the KeyLinker opener, and delegates protocol work to golinker; `keylinker_convert.go` translates between golinker's types and the agnostic `services` types.
 - The Gamepad screen reads `ControllerCapabilities` asynchronously after connecting. Opening the section also prefetches the controller configuration (`ReadConfig`) so **Configure controller** opens with its editors ready. Its **Available options** list opens **Configure controller**, **Information** and the destructive **Disconnect controller** action. Information opens **View characteristics**, then **View manual** last. Characteristics render as a label/value list (protocol, VID, PID, model, firmware, update status and controller features) on `screenGamepadInfo`.
 
 The app depends on the `deviceConnector` interface in `appmodel.go`, not the concrete service, so tests use `fakeDeviceService` from `ui_test.go`. Keep that interface in sync when adding methods used by the UI.

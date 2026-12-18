@@ -23,7 +23,7 @@ func (m *Model) sticksEditor(state *State) core.Node {
 		swapID        = "config-swap-sticks"
 	)
 	sticks := state.Draft.Sticks
-	update := func(side int, change func(*services.StickSideSettings)) {
+	update := func(side int, change func(*services.JoystickSide)) {
 		m.UpdateDraft(func(snapshot *Snapshot) {
 			if side == 0 {
 				change(&snapshot.Sticks.Left)
@@ -43,19 +43,19 @@ func (m *Model) sticksEditor(state *State) core.Node {
 					Class: columnClass,
 					Children: []core.Node{
 						m.stickVisual(leftPrefix, sticks.Left, func(key string, value bool) {
-							update(0, func(side *services.StickSideSettings) { setStickInvert(side, key, value) })
+							update(0, func(side *services.JoystickSide) { setStickInvert(side, key, value) })
 						}),
 						m.stickControls(
 							leftPrefix,
 							sticks.Left,
 							func(center, rangeValue int) {
-								update(0, func(side *services.StickSideSettings) {
+								update(0, func(side *services.JoystickSide) {
 									side.Center = byte(clampInt(center, 0, 100))
 									side.Range = byte(clampInt(rangeValue, 0, 100))
 								})
 							},
 							func(curve services.AnalogCurve) {
-								update(0, func(side *services.StickSideSettings) { side.Curve = curve })
+								update(0, func(side *services.JoystickSide) { side.Curve = curve })
 							},
 						),
 					},
@@ -68,19 +68,19 @@ func (m *Model) sticksEditor(state *State) core.Node {
 					Class: columnClass,
 					Children: []core.Node{
 						m.stickVisual(rightPrefix, sticks.Right, func(key string, value bool) {
-							update(1, func(side *services.StickSideSettings) { setStickInvert(side, key, value) })
+							update(1, func(side *services.JoystickSide) { setStickInvert(side, key, value) })
 						}),
 						m.stickControls(
 							rightPrefix,
 							sticks.Right,
 							func(center, rangeValue int) {
-								update(1, func(side *services.StickSideSettings) {
+								update(1, func(side *services.JoystickSide) {
 									side.Center = byte(clampInt(center, 0, 100))
 									side.Range = byte(clampInt(rangeValue, 0, 100))
 								})
 							},
 							func(curve services.AnalogCurve) {
-								update(1, func(side *services.StickSideSettings) { side.Curve = curve })
+								update(1, func(side *services.JoystickSide) { side.Curve = curve })
 							},
 						),
 					},
@@ -92,8 +92,8 @@ func (m *Model) sticksEditor(state *State) core.Node {
 					m.configCard(
 						locales.ConfigAdvanced(m.cx),
 						"",
-						m.configSwitch(swapID, locales.ConfigSwapSticks(m.cx), sticks.Swap, func(value bool) {
-							m.UpdateDraft(func(snapshot *Snapshot) { snapshot.Sticks.Swap = value })
+						m.configSwitch(swapID, locales.ConfigSwapSticks(m.cx), sticks.Exchange, func(value bool) {
+							m.UpdateDraft(func(snapshot *Snapshot) { snapshot.Sticks.Exchange = value })
 						}),
 					),
 				},
@@ -102,16 +102,16 @@ func (m *Model) sticksEditor(state *State) core.Node {
 	}
 }
 
-func setStickInvert(side *services.StickSideSettings, key string, value bool) {
+func setStickInvert(side *services.JoystickSide, key string, value bool) {
 	switch key {
 	case "invertx":
-		side.InvertX = value
+		side.ReverseX = value
 	case "inverty":
-		side.InvertY = value
+		side.ReverseY = value
 	}
 }
 
-func (m *Model) stickVisual(prefix string, side services.StickSideSettings, onInvert func(string, bool)) core.Node {
+func (m *Model) stickVisual(prefix string, side services.JoystickSide, onInvert func(string, bool)) core.Node {
 	const (
 		visualClass         = "flex w-full flex-col items-center gap-3"
 		circleClass         = "relative flex size-40 items-center justify-center rounded-full border border-border bg-inset-soft"
@@ -157,10 +157,10 @@ func (m *Model) stickVisual(prefix string, side services.StickSideSettings, onIn
 			core.View{
 				Class: invertGridClass,
 				Children: []core.Node{
-					m.configSwitch(invertXID, locales.ConfigInvertX(m.cx), side.InvertX, func(value bool) {
+					m.configSwitch(invertXID, locales.ConfigInvertX(m.cx), side.ReverseX, func(value bool) {
 						onInvert("invertx", value)
 					}),
-					m.configSwitch(invertYID, locales.ConfigInvertY(m.cx), side.InvertY, func(value bool) {
+					m.configSwitch(invertYID, locales.ConfigInvertY(m.cx), side.ReverseY, func(value bool) {
 						onInvert("inverty", value)
 					}),
 				},
@@ -171,7 +171,7 @@ func (m *Model) stickVisual(prefix string, side services.StickSideSettings, onIn
 
 // drawStickRange paints the effective range as the same kind of ring KeyLinker
 // shows behind the live position.
-func drawStickRange(d *core.Drawing, size core.Size, side services.StickSideSettings, palette core.Palette) {
+func drawStickRange(d *core.Drawing, size core.Size, side services.JoystickSide, palette core.Palette) {
 	width, height := float32(size.Width), float32(size.Height)
 	centerX, centerY := width/2, height/2
 	low := float32(clampInt(int(side.Center), 0, 100)) / 100
@@ -195,7 +195,7 @@ func drawStickRange(d *core.Drawing, size core.Size, side services.StickSideSett
 
 func (m *Model) stickControls(
 	prefix string,
-	side services.StickSideSettings,
+	side services.JoystickSide,
 	onCenterRange func(center, rangeValue int),
 	onCurve func(services.AnalogCurve),
 ) core.Node {
@@ -232,7 +232,7 @@ func (m *Model) triggersEditor(state *State) core.Node {
 		swapID        = "config-swap-triggers"
 	)
 	triggers := state.Draft.Triggers
-	update := func(side int, change func(*services.TriggerSideSettings)) {
+	update := func(side int, change func(*services.TriggerSide)) {
 		m.UpdateDraft(func(snapshot *Snapshot) {
 			if side == 0 {
 				change(&snapshot.Triggers.Left)
@@ -256,13 +256,13 @@ func (m *Model) triggersEditor(state *State) core.Node {
 							leftPrefix,
 							triggers.Left,
 							func(center, rangeValue int) {
-								update(0, func(side *services.TriggerSideSettings) {
+								update(0, func(side *services.TriggerSide) {
 									side.Center = byte(clampInt(center, 0, 100))
 									side.Range = byte(clampInt(rangeValue, 0, 100))
 								})
 							},
 							func(curve services.AnalogCurve) {
-								update(0, func(side *services.TriggerSideSettings) { side.Curve = curve })
+								update(0, func(side *services.TriggerSide) { side.Curve = curve })
 							},
 						),
 					},
@@ -279,13 +279,13 @@ func (m *Model) triggersEditor(state *State) core.Node {
 							rightPrefix,
 							triggers.Right,
 							func(center, rangeValue int) {
-								update(1, func(side *services.TriggerSideSettings) {
+								update(1, func(side *services.TriggerSide) {
 									side.Center = byte(clampInt(center, 0, 100))
 									side.Range = byte(clampInt(rangeValue, 0, 100))
 								})
 							},
 							func(curve services.AnalogCurve) {
-								update(1, func(side *services.TriggerSideSettings) { side.Curve = curve })
+								update(1, func(side *services.TriggerSide) { side.Curve = curve })
 							},
 						),
 					},
@@ -297,8 +297,8 @@ func (m *Model) triggersEditor(state *State) core.Node {
 					m.configCard(
 						locales.ConfigAdvanced(m.cx),
 						"",
-						m.configSwitch(swapID, locales.ConfigSwapTriggers(m.cx), triggers.Swap, func(value bool) {
-							m.UpdateDraft(func(snapshot *Snapshot) { snapshot.Triggers.Swap = value })
+						m.configSwitch(swapID, locales.ConfigSwapTriggers(m.cx), triggers.Exchange, func(value bool) {
+							m.UpdateDraft(func(snapshot *Snapshot) { snapshot.Triggers.Exchange = value })
 						}),
 					),
 				},
@@ -307,7 +307,7 @@ func (m *Model) triggersEditor(state *State) core.Node {
 	}
 }
 
-func (m *Model) triggerVisual(label string, side services.TriggerSideSettings, left bool) core.Node {
+func (m *Model) triggerVisual(label string, side services.TriggerSide, left bool) core.Node {
 	const (
 		visualClass = "flex w-full flex-col items-center gap-3"
 		ovalClass   = "relative flex h-40 w-24 items-end justify-center overflow-hidden rounded-full border-[10px] border-line bg-inset-soft"
@@ -389,7 +389,7 @@ func (m *Model) triggerPositionText(label string, left bool) core.Node {
 
 func (m *Model) triggerControls(
 	prefix string,
-	side services.TriggerSideSettings,
+	side services.TriggerSide,
 	onCenterRange func(center, rangeValue int),
 	onCurve func(services.AnalogCurve),
 ) core.Node {
@@ -420,35 +420,35 @@ const (
 	curveGridSteps    = 4
 )
 
-func (m *Model) curvePresetOptions(prefix string) []ui.Option[services.AnalogCurvePreset] {
-	return []ui.Option[services.AnalogCurvePreset]{
+func (m *Model) curvePresetOptions(prefix string) []ui.Option[AnalogCurvePreset] {
+	return []ui.Option[AnalogCurvePreset]{
 		{
-			Value:  services.AnalogCurvePresetDefault,
+			Value:  AnalogCurvePresetDefault,
 			Label:  locales.ConfigCurveDefault(m.cx),
 			TestID: prefix + "-preset-default",
 		},
 		{
-			Value:  services.AnalogCurvePresetQuick,
+			Value:  AnalogCurvePresetQuick,
 			Label:  locales.ConfigCurveQuick(m.cx),
 			TestID: prefix + "-preset-quick",
 		},
 		{
-			Value:  services.AnalogCurvePresetSlow,
+			Value:  AnalogCurvePresetSlow,
 			Label:  locales.ConfigCurveSlow(m.cx),
 			TestID: prefix + "-preset-slow",
 		},
 		{
-			Value:  services.AnalogCurvePresetSmooth,
+			Value:  AnalogCurvePresetSmooth,
 			Label:  locales.ConfigCurveSmooth(m.cx),
 			TestID: prefix + "-preset-smooth",
 		},
 		{
-			Value:  services.AnalogCurvePresetFine,
+			Value:  AnalogCurvePresetFine,
 			Label:  locales.ConfigCurveFine(m.cx),
 			TestID: prefix + "-preset-fine",
 		},
 		{
-			Value:  services.AnalogCurvePresetCustom,
+			Value:  AnalogCurvePresetCustom,
 			Label:  locales.ConfigCurveCustom(m.cx),
 			TestID: prefix + "-preset-custom",
 		},
@@ -469,14 +469,14 @@ func (m *Model) curveGraph(prefix string, curve services.AnalogCurve, onChange f
 	dragging := core.NewSignal(m.cx, -1)
 	drag := -1
 
-	selectNode := ui.Select[services.AnalogCurvePreset]{
+	selectNode := ui.Select[AnalogCurvePreset]{
 		TestID:  selectID,
 		Label:   selectLabel,
 		Options: m.curvePresetOptions(prefix),
-		Value: func() services.AnalogCurvePreset {
-			return values.Get().PresetOf()
+		Value: func() AnalogCurvePreset {
+			return AnalogCurvePresetOf(values.Get())
 		},
-		OnChange: func(preset services.AnalogCurvePreset) {
+		OnChange: func(preset AnalogCurvePreset) {
 			next, ok := preset.Preset()
 			if !ok || next == values.Get() {
 				return
@@ -567,7 +567,7 @@ func curveNodes(curve services.AnalogCurve, width, height float32) [4]curveNode 
 	pointY := func(value byte) float32 {
 		return height - pad - innerHeight*float32(value)/255
 	}
-	first, second := curve.Points()
+	first, second := curvePoints(curve)
 	return [4]curveNode{
 		{x: pad, y: height - pad},
 		{x: pointX(first.X), y: pointY(first.Y)},
@@ -592,12 +592,12 @@ func nearestCurveNode(at core.Point, nodes [4]curveNode) int {
 
 // curvePointAt turns a pointer position into the normalized 0..255 point
 // KeyLinker stores on the controller.
-func curvePointAt(at core.Point, width, height float32) services.AnalogCurvePoint {
+func curvePointAt(at core.Point, width, height float32) AnalogCurvePoint {
 	pad := float32(curveGraphPadding)
 	innerWidth, innerHeight := width-2*pad, height-2*pad
 	x := (float32(at.X) - pad) / innerWidth * 255
 	y := (1 - (float32(at.Y)-pad)/innerHeight) * 255
-	return services.AnalogCurvePoint{
+	return AnalogCurvePoint{
 		X: byte(clampInt(int(math.Round(float64(x))), 0, 255)),
 		Y: byte(clampInt(int(math.Round(float64(y))), 0, 255)),
 	}
@@ -605,11 +605,11 @@ func curvePointAt(at core.Point, width, height float32) services.AnalogCurvePoin
 
 // moveCurve updates the control point the user grabbed, keeping both points
 // ordered as the firmware expects.
-func moveCurve(curve services.AnalogCurve, index int, point services.AnalogCurvePoint) services.AnalogCurve {
+func moveCurve(curve services.AnalogCurve, index int, point AnalogCurvePoint) services.AnalogCurve {
 	if index == 1 {
-		return curve.WithFirst(point)
+		return withFirstCurve(curve, point)
 	}
-	return curve.WithSecond(point)
+	return withSecondCurve(curve, point)
 }
 
 func drawCurveGraph(d *core.Drawing, size core.Size, curve services.AnalogCurve, active int, palette core.Palette) {

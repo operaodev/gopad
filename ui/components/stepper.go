@@ -33,9 +33,15 @@ func Stepper(props StepperProps) core.Node {
 		format = func(value int) string { return fmt.Sprintf("%d %s", value, props.Unit) }
 	}
 	change := func(delta int) {
+		if delta < 0 && props.Value <= props.Min {
+			return
+		}
 		next := props.Value + delta
 		if next < props.Min {
 			next = props.Min
+		}
+		if next == props.Value {
+			return
 		}
 		if props.OnChange != nil {
 			props.OnChange(next)
@@ -45,6 +51,9 @@ func Stepper(props StepperProps) core.Node {
 		TestID: props.TestID + "-down",
 		Class:  buttonBase,
 		Label:  "-" + format(props.Step),
+		Disabled: func() bool {
+			return props.Value <= props.Min
+		},
 		OnPress: func(core.PressEvent) {
 			change(-props.Step)
 		},

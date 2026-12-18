@@ -7,20 +7,20 @@ import (
 )
 
 func TestControllerOutputKeysExcludeJoystickAxes(t *testing.T) {
-	for _, keys := range [][]services.KeyCode{gamepadOutputKeys(), allOutputKeys()} {
+	for _, keys := range [][]services.Button{gamepadOutputKeys(), allOutputKeys()} {
 		for _, key := range keys {
-			if key == services.KeyL3D || key == services.KeyR3D {
-				t.Fatalf("button output palette includes joystick axis 0x%x", uint16(key))
+			if key == services.ButtonL3D || key == services.ButtonR3D {
+				t.Fatalf("button output palette includes joystick axis %s", key)
 			}
 		}
 	}
 }
 
 func TestMacroLayoutKeysRemainAvailable(t *testing.T) {
-	layout := append(defaultMacroLayout(), services.KeyL3D, services.KeyR3D)
-	for _, key := range []services.KeyCode{services.KeyL3D, services.KeyR3D} {
+	layout := append(defaultMacroLayout(), services.ButtonL3D, services.ButtonR3D)
+	for _, key := range []services.Button{services.ButtonL3D, services.ButtonR3D} {
 		if !containsKey(layout, key) {
-			t.Fatalf("macro layout lost key 0x%x", uint16(key))
+			t.Fatalf("macro layout lost key %s", key)
 		}
 	}
 }

@@ -20,16 +20,19 @@ const (
 	SectionMacros
 )
 
+// MacroLayout is the ordered list of buttons offered by the macro editor.
+type MacroLayout []services.Button
+
 // Snapshot is one complete set of editable controller values.
 type Snapshot struct {
-	Buttons  services.ButtonMappings
-	Sticks   services.StickSettings
-	Triggers services.TriggerSettings
-	Motors   services.MotorConfig
-	Turbo    services.TurboSettings
-	Lights   []services.Light
-	Macros   map[int]services.Macro
-	Layout   services.MacroLayout
+	Buttons   services.ButtonMapping
+	Sticks    services.Joysticks
+	Triggers  services.Triggers
+	Vibration services.Vibration
+	Turbo     services.TurboMapping
+	Lights    []services.Lighting
+	Macros    map[int]services.Macro
+	Layout    MacroLayout
 }
 
 // State holds the saved baseline and the editable draft.
@@ -46,6 +49,7 @@ type State struct {
 	SelectedMacro     int
 	SelectedMacroStep int
 	EditingMacroStep  int
+	DeletingMacroStep int
 	SelectedLight     int
 	PickingButton     int
 	PickingList       bool
@@ -53,8 +57,9 @@ type State struct {
 
 func NewState() *State {
 	return &State{
-		PickingButton:    -1,
-		EditingMacroStep: -1,
+		PickingButton:     -1,
+		EditingMacroStep:  -1,
+		DeletingMacroStep: -1,
 	}
 }
 
@@ -88,25 +93,30 @@ func (m *Model) UpdateDraft(change func(*Snapshot)) {
 
 func cloneSnapshot(in Snapshot) Snapshot {
 	out := in
-	out.Buttons = cloneButtonMappings(in.Buttons)
-	out.Turbo = cloneTurboSettings(in.Turbo)
-	out.Lights = append([]services.Light(nil), in.Lights...)
-	out.Layout = append(services.MacroLayout(nil), in.Layout...)
+	out.Buttons = cloneButtonMapping(in.Buttons)
+	out.Vibration = cloneVibration(in.Vibration)
+	out.Turbo = cloneTurboMapping(in.Turbo)
+	out.Lights = append([]services.Lighting(nil), in.Lights...)
+	out.Layout = append(MacroLayout(nil), in.Layout...)
 	out.Macros = cloneMacros(in.Macros)
 	return out
 }
 
-func cloneButtonMappings(in services.ButtonMappings) services.ButtonMappings {
-	return services.ButtonMappings{
-		Pairs:    append([]services.ButtonMapping(nil), in.Pairs...),
-		Physical: append([]services.KeyCode(nil), in.Physical...),
+func cloneButtonMapping(in services.ButtonMapping) services.ButtonMapping {
+	return services.ButtonMapping{
+		Entries: append([]services.ButtonMappingEntry(nil), in.Entries...),
 	}
 }
 
-func cloneTurboSettings(in services.TurboSettings) services.TurboSettings {
+func cloneTurboMapping(in services.TurboMapping) services.TurboMapping {
 	out := in
-	out.Supported = append([]services.KeyCode(nil), in.Supported...)
-	out.Keys = append([]services.TurboKey(nil), in.Keys...)
+	out.Entries = append([]services.TurboMappingEntry(nil), in.Entries...)
+	return out
+}
+
+func cloneVibration(in services.Vibration) services.Vibration {
+	out := in
+	out.Motors = append([]services.Motor(nil), in.Motors...)
 	return out
 }
 
@@ -120,26 +130,26 @@ func cloneMacros(in map[int]services.Macro) map[int]services.Macro {
 
 func cloneMacro(in services.Macro) services.Macro {
 	out := in
-	out.Layout = append(services.MacroLayout(nil), in.Layout...)
 	out.Steps = make([]services.MacroStep, len(in.Steps))
 	for i, step := range in.Steps {
 		out.Steps[i] = services.MacroStep{
-			Duration: step.Duration,
-			Pause:    step.Pause,
-			Buttons:  append([]services.KeyCode(nil), step.Buttons...),
+			Duration:   step.Duration,
+			Pause:      step.Pause,
+			Buttons:    append([]services.Button(nil), step.Buttons...),
+			LeftStick:  step.LeftStick,
+			RightStick: step.RightStick,
 		}
 	}
-	out.Raw = append([]byte(nil), in.Raw...)
 	return out
 }
 
 func snapshotFromConfig(config *services.ControllerConfig, caps *services.ControllerCapabilities) Snapshot {
-	snapshot := Snapshot{}
+	snapshot := Snapshot{Layout: defaultMacroLayout()}
 	if config == nil {
 		config = &services.ControllerConfig{}
 	}
 	if config.Buttons != nil {
-		snapshot.Buttons = cloneButtonMappings(*config.Buttons)
+		snapshot.Buttons = cloneButtonMapping(*config.Buttons)
 	}
 	if config.Sticks != nil {
 		snapshot.Sticks = *config.Sticks
@@ -147,51 +157,79 @@ func snapshotFromConfig(config *services.ControllerConfig, caps *services.Contro
 	if config.Triggers != nil {
 		snapshot.Triggers = *config.Triggers
 	}
-	if config.Motors != nil {
-		snapshot.Motors = *config.Motors
+	if config.Vibration != nil {
+		snapshot.Vibration = cloneVibration(*config.Vibration)
 	}
 	if config.Turbo != nil {
-		snapshot.Turbo = cloneTurboSettings(*config.Turbo)
+		snapshot.Turbo = cloneTurboMapping(*config.Turbo)
 	}
-	snapshot.Lights = append([]services.Light(nil), config.Lights...)
-	snapshot.Layout = append(services.MacroLayout(nil), config.MacroLayout...)
-	if len(snapshot.Layout) == 0 {
-		snapshot.Layout = defaultMacroLayout()
-	}
+	snapshot.Lights = append([]services.Lighting(nil), config.Lights...)
 	snapshot.Macros = map[int]services.Macro{}
-	for _, macro := range config.Macros {
-		if len(macro.Layout) == 0 {
-			macro.Layout = append(services.MacroLayout(nil), snapshot.Layout...)
+	slots := supportedMacroSlots(caps)
+	for index, entry := range config.Macros {
+		slot := index
+		if index < len(slots) {
+			slot = slots[index]
+		} else if mapped, ok := macroSlotForButton(entry.Button); ok {
+			slot = mapped
 		}
-		snapshot.Macros[macro.Slot] = cloneMacro(macro)
+		snapshot.Macros[slot] = cloneMacro(entry.Macro)
 	}
-	for _, slot := range supportedMacroSlots(caps) {
+	for _, slot := range slots {
 		if _, ok := snapshot.Macros[slot]; !ok {
-			snapshot.Macros[slot] = newMacro(slot, snapshot.Layout)
+			snapshot.Macros[slot] = newMacro(slot)
 		}
 	}
 	return snapshot
+}
+
+func macroSlotForButton(button services.Button) (int, bool) {
+	switch button {
+	case services.ButtonA:
+		return 0, true
+	case services.ButtonB:
+		return 1, true
+	case services.ButtonX:
+		return 2, true
+	case services.ButtonY:
+		return 3, true
+	default:
+		return 0, false
+	}
 }
 
 func supportedMacroSlots(caps *services.ControllerCapabilities) []int {
 	if caps == nil {
 		return nil
 	}
+	var slots []int
 	if len(caps.MacroSlotIDs) > 0 {
-		return append([]int(nil), caps.MacroSlotIDs...)
-	}
-	slots := make([]int, 0, len(caps.MacroNames))
-	for _, name := range caps.MacroNames {
-		if slot, ok := macroSlotFromName(name); ok {
-			slots = append(slots, slot)
+		slots = append([]int(nil), caps.MacroSlotIDs...)
+	} else {
+		for _, name := range caps.MacroNames {
+			if slot, ok := macroSlotFromName(name); ok {
+				slots = append(slots, slot)
+			}
+		}
+		if len(slots) == 0 && caps.MacroSlots > 0 {
+			for slot := 0; slot < caps.MacroSlots && slot < 8; slot++ {
+				slots = append(slots, slot)
+			}
 		}
 	}
-	if len(slots) == 0 && caps.MacroSlots > 0 {
-		for slot := 0; slot < caps.MacroSlots && slot < 8; slot++ {
-			slots = append(slots, slot)
+	return writableMacroSlots(slots)
+}
+
+// writableMacroSlots keeps the slots the protocol can address by button when
+// writing (A, B, X and Y). Extra firmware slots use no public button id.
+func writableMacroSlots(slots []int) []int {
+	out := make([]int, 0, len(slots))
+	for _, slot := range slots {
+		if services.MacroSlotButton(slot) != "" {
+			out = append(out, slot)
 		}
 	}
-	return slots
+	return out
 }
 
 func macroSlotFromName(name string) (int, bool) {
@@ -241,23 +279,21 @@ func macroName(slot int) string {
 }
 
 // DefaultMacroLayout is the firmware's default macro button order.
-func DefaultMacroLayout() services.MacroLayout {
+func DefaultMacroLayout() MacroLayout {
 	return defaultMacroLayout()
 }
 
-func defaultMacroLayout() services.MacroLayout {
-	return services.MacroLayout{
-		services.KeyA, services.KeyB, services.KeyX, services.KeyY,
-		services.KeyLB, services.KeyRB, services.KeyLT, services.KeyRT,
-		services.KeyDpadUp, services.KeyDpadDown, services.KeyDpadLeft, services.KeyDpadRight,
-		services.KeyStart, services.KeySelect, services.KeyL3, services.KeyR3,
+func defaultMacroLayout() MacroLayout {
+	return MacroLayout{
+		services.ButtonA, services.ButtonB, services.ButtonX, services.ButtonY,
+		services.ButtonL1, services.ButtonR1, services.ButtonL2, services.ButtonR2,
+		services.ButtonUp, services.ButtonDown, services.ButtonLeft, services.ButtonRight,
+		services.ButtonPlus, services.ButtonMinus, services.ButtonL3, services.ButtonR3,
 	}
 }
 
-func newMacro(slot int, layout services.MacroLayout) services.Macro {
+func newMacro(slot int) services.Macro {
 	return services.Macro{
-		Slot:   slot,
-		Layout: append(services.MacroLayout(nil), layout...),
 		Steps: []services.MacroStep{{
 			Duration: 20 * time.Millisecond,
 			Pause:    20 * time.Millisecond,
@@ -308,6 +344,7 @@ func (m *Model) Ensure() {
 				state.SelectedMacro = firstMacroSlot(snapshot.Macros)
 				state.SelectedMacroStep = 0
 				state.EditingMacroStep = -1
+				state.DeletingMacroStep = -1
 				state.SelectedLight = 0
 				state.PickingButton = -1
 				state.PickingList = false
@@ -329,7 +366,7 @@ func normalizeMacroPauses(snapshot *Snapshot) {
 			}
 		}
 		for i := range macro.Steps {
-			if len(macro.Steps[i].Buttons) > 0 && macro.Steps[i].Pause <= 0 {
+			if macroStepActive(macro.Steps[i]) && macro.Steps[i].Pause <= 0 {
 				macro.Steps[i].Pause = 20 * time.Millisecond
 			}
 		}
@@ -340,7 +377,7 @@ func normalizeMacroPauses(snapshot *Snapshot) {
 func macroHasLegacyDurations(macro services.Macro) bool {
 	found := false
 	for _, step := range macro.Steps {
-		if len(step.Buttons) == 0 {
+		if !macroStepActive(step) {
 			continue
 		}
 		units := int(step.Duration / (5 * time.Millisecond))
@@ -390,7 +427,7 @@ func (m *Model) Dirty(section Section) bool {
 	case SectionTriggers:
 		return !reflect.DeepEqual(state.Draft.Triggers, state.Saved.Triggers)
 	case SectionMotors:
-		return !reflect.DeepEqual(state.Draft.Motors, state.Saved.Motors)
+		return !reflect.DeepEqual(state.Draft.Vibration, state.Saved.Vibration)
 	case SectionTurbo:
 		return !reflect.DeepEqual(state.Draft.Turbo, state.Saved.Turbo)
 	case SectionLights:
@@ -409,8 +446,7 @@ func (m *Model) Valid(section Section) bool {
 	state := m.Configuration()
 	switch section {
 	case SectionButtons:
-		return len(state.Draft.Buttons.Pairs) > 0 &&
-			len(state.Draft.Buttons.Pairs) == len(state.Draft.Buttons.Physical)
+		return len(state.Draft.Buttons.Entries) > 0
 	case SectionSticks:
 		return validAnalogCurve(state.Draft.Sticks.Left.Curve) &&
 			validAnalogCurve(state.Draft.Sticks.Right.Curve)
@@ -418,15 +454,18 @@ func (m *Model) Valid(section Section) bool {
 		return validAnalogCurve(state.Draft.Triggers.Left.Curve) &&
 			validAnalogCurve(state.Draft.Triggers.Right.Curve)
 	case SectionMotors:
-		motor := state.Draft.Motors
-		for _, value := range []int{motor.Left, motor.Right, motor.LeftShock, motor.RightShock} {
-			if value < 0 || value > 255 {
+		vibration := state.Draft.Vibration
+		if len(vibration.Motors) == 0 {
+			return false
+		}
+		for _, motor := range vibration.Motors {
+			if motor.Percent < 0 || motor.Percent > 1 {
 				return false
 			}
 		}
-		return true
+		return vibration.ShutdownInfinite || vibration.ShutdownAfter >= 0
 	case SectionTurbo:
-		return len(state.Draft.Turbo.Supported) > 0
+		return len(state.Draft.Turbo.Entries) > 0
 	case SectionLights:
 		return len(state.Draft.Lights) > 0
 	case SectionMacros:
@@ -450,6 +489,9 @@ func validMacro(macro services.Macro) bool {
 		return false
 	}
 	for _, step := range macro.Steps {
+		if step.LeftStick > services.StickUpLeft || step.RightStick > services.StickUpLeft {
+			return false
+		}
 		if step.Duration < 20*time.Millisecond ||
 			step.Duration%(5*time.Millisecond) != 0 ||
 			step.Duration > 65535*5*time.Millisecond {
@@ -460,9 +502,8 @@ func validMacro(macro services.Macro) bool {
 			step.Pause > 65535*5*time.Millisecond {
 			return false
 		}
-		// A zero pause is valid: golinker inserts the 20 ms release row needed
-		// to let go of the buttons after the hold.
-
+		// A zero pause is valid: the protocol writer inserts the 20 ms release
+		// row needed to let go of the buttons after the hold.
 	}
 	return true
 }
@@ -473,8 +514,8 @@ func validMacro(macro services.Macro) bool {
 func compactMacroSteps(steps []services.MacroStep) []services.MacroStep {
 	out := make([]services.MacroStep, 0, len(steps))
 	for i, step := range steps {
-		if len(step.Buttons) == 0 {
-			if i+1 >= len(steps) || len(steps[i+1].Buttons) == 0 {
+		if !macroStepActive(step) {
+			if i+1 >= len(steps) || !macroStepActive(steps[i+1]) {
 				continue
 			}
 		}
@@ -484,6 +525,13 @@ func compactMacroSteps(steps []services.MacroStep) []services.MacroStep {
 		return []services.MacroStep{{Duration: 20 * time.Millisecond, Pause: 20 * time.Millisecond}}
 	}
 	return out
+}
+
+// macroStepActive reports whether a step presses buttons or moves a stick.
+func macroStepActive(step services.MacroStep) bool {
+	return len(step.Buttons) > 0 ||
+		step.LeftStick != services.StickNeutral ||
+		step.RightStick != services.StickNeutral
 }
 
 func (m *Model) Save(section Section) {
@@ -542,7 +590,7 @@ func (m *Model) Save(section Section) {
 func configurationForSection(snapshot Snapshot, section Section, macroSlot int) services.ControllerConfig {
 	switch section {
 	case SectionButtons:
-		buttons := cloneButtonMappings(snapshot.Buttons)
+		buttons := cloneButtonMapping(snapshot.Buttons)
 		return services.ControllerConfig{Buttons: &buttons}
 	case SectionSticks:
 		sticks := snapshot.Sticks
@@ -551,23 +599,24 @@ func configurationForSection(snapshot Snapshot, section Section, macroSlot int) 
 		triggers := snapshot.Triggers
 		return services.ControllerConfig{Triggers: &triggers}
 	case SectionMotors:
-		motors := snapshot.Motors
-		return services.ControllerConfig{Motors: &motors}
+		vibration := cloneVibration(snapshot.Vibration)
+		return services.ControllerConfig{Vibration: &vibration}
 	case SectionTurbo:
-		turbo := cloneTurboSettings(snapshot.Turbo)
+		turbo := cloneTurboMapping(snapshot.Turbo)
 		return services.ControllerConfig{Turbo: &turbo}
 	case SectionLights:
-		return services.ControllerConfig{Lights: append([]services.Light(nil), snapshot.Lights...)}
+		return services.ControllerConfig{Lights: append([]services.Lighting(nil), snapshot.Lights...)}
 	case SectionMacros:
 		macro := cloneMacro(snapshot.Macros[macroSlot])
-		if len(macro.Layout) == 0 {
-			macro.Layout = append(services.MacroLayout(nil), snapshot.Layout...)
-		}
-		// GoPad runs a macro once. The loop bytes were never decoded by
-		// golinker, so writing a duration there made macros repeat unexpectedly.
-		macro.Loop = 0
+		// GoPad runs a macro once: clear any loop settings read from the
+		// controller before writing.
+		macro.Loop = false
+		macro.Repeat = 0
 		macro.Steps = compactMacroSteps(macro.Steps)
-		return services.ControllerConfig{Macros: []services.Macro{macro}}
+		return services.ControllerConfig{Macros: []services.MacroSlot{{
+			Button: services.MacroSlotButton(macroSlot),
+			Macro:  macro,
+		}}}
 	default:
 		return services.ControllerConfig{}
 	}
@@ -576,17 +625,17 @@ func configurationForSection(snapshot Snapshot, section Section, macroSlot int) 
 func copyConfigurationSection(dst *Snapshot, src Snapshot, section Section, macroSlot int) {
 	switch section {
 	case SectionButtons:
-		dst.Buttons = cloneButtonMappings(src.Buttons)
+		dst.Buttons = cloneButtonMapping(src.Buttons)
 	case SectionSticks:
 		dst.Sticks = src.Sticks
 	case SectionTriggers:
 		dst.Triggers = src.Triggers
 	case SectionMotors:
-		dst.Motors = src.Motors
+		dst.Vibration = cloneVibration(src.Vibration)
 	case SectionTurbo:
-		dst.Turbo = cloneTurboSettings(src.Turbo)
+		dst.Turbo = cloneTurboMapping(src.Turbo)
 	case SectionLights:
-		dst.Lights = append([]services.Light(nil), src.Lights...)
+		dst.Lights = append([]services.Lighting(nil), src.Lights...)
 	case SectionMacros:
 		if dst.Macros == nil {
 			dst.Macros = map[int]services.Macro{}
@@ -603,23 +652,24 @@ func (m *Model) ResetSection(section Section) {
 		state.PickingButton = -1
 		state.PickingList = false
 		state.EditingMacroStep = -1
+		state.DeletingMacroStep = -1
 		switch section {
 		case SectionButtons:
-			state.Draft.Buttons = cloneButtonMappings(state.Saved.Buttons)
+			state.Draft.Buttons = cloneButtonMapping(state.Saved.Buttons)
 		case SectionSticks:
 			state.Draft.Sticks = state.Saved.Sticks
 		case SectionTriggers:
 			state.Draft.Triggers = state.Saved.Triggers
 		case SectionMotors:
-			state.Draft.Motors = state.Saved.Motors
+			state.Draft.Vibration = cloneVibration(state.Saved.Vibration)
 		case SectionTurbo:
-			state.Draft.Turbo = cloneTurboSettings(state.Saved.Turbo)
+			state.Draft.Turbo = cloneTurboMapping(state.Saved.Turbo)
 		case SectionLights:
-			state.Draft.Lights = append([]services.Light(nil), state.Saved.Lights...)
+			state.Draft.Lights = append([]services.Lighting(nil), state.Saved.Lights...)
 		case SectionMacros:
 			macro, ok := state.Saved.Macros[state.SelectedMacro]
 			if !ok {
-				macro = newMacro(state.SelectedMacro, state.Draft.Layout)
+				macro = newMacro(state.SelectedMacro)
 			}
 			state.Draft.Macros[state.SelectedMacro] = cloneMacro(macro)
 		}

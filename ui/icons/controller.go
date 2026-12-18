@@ -22,25 +22,25 @@ var (
 
 // ControllerSource returns the gamepad face, bumper, trigger or d-pad icon for
 // a button key, or nil when the key has no dedicated icon.
-func ControllerSource(key services.KeyCode) *core.SVG {
+func ControllerSource(key services.Button) *core.SVG {
 	switch key {
-	case services.KeyA:
+	case services.ButtonA:
 		return buttonA
-	case services.KeyB:
+	case services.ButtonB:
 		return buttonB
-	case services.KeyX:
+	case services.ButtonX:
 		return buttonX
-	case services.KeyY:
+	case services.ButtonY:
 		return buttonY
-	case services.KeyLB:
+	case services.ButtonL1:
 		return bumperLeft
-	case services.KeyRB:
+	case services.ButtonR1:
 		return bumperRight
-	case services.KeyLT:
+	case services.ButtonL2:
 		return triggerLeft
-	case services.KeyRT:
+	case services.ButtonR2:
 		return triggerRight
-	case services.KeyDpadUp, services.KeyDpadDown, services.KeyDpadLeft, services.KeyDpadRight:
+	case services.ButtonUp, services.ButtonDown, services.ButtonLeft, services.ButtonRight:
 		return dpad
 	default:
 		return nil

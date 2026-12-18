@@ -5,7 +5,6 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/operaodev/gopad/locales"
 	"github.com/operaodev/gopad/services"
 )
@@ -48,7 +47,7 @@ func (m *Model) lightsEditor(state *State) core.Node {
 	}
 	selected := clampInt(state.SelectedLight, 0, len(state.Draft.Lights)-1)
 	light := state.Draft.Lights[selected]
-	update := func(change func(*services.Light)) {
+	update := func(change func(*services.Lighting)) {
 		m.Update(func(state *State) {
 			if selected < len(state.Draft.Lights) {
 				change(&state.Draft.Lights[selected])
@@ -61,8 +60,8 @@ func (m *Model) lightsEditor(state *State) core.Node {
 	for _, preset := range lightPresets {
 		preset := preset
 		presetButtons = append(presetButtons, m.lightPresetButton(preset, light, func() {
-			update(func(light *services.Light) {
-				light.R, light.G, light.B = preset.r, preset.g, preset.b
+			update(func(light *services.Lighting) {
+				light.Color = services.RGB{R: uint8(preset.r), G: uint8(preset.g), B: uint8(preset.b)}
 			})
 		}))
 	}
@@ -70,34 +69,40 @@ func (m *Model) lightsEditor(state *State) core.Node {
 	colorSliders := core.View{
 		Class: "grid grid-cols-3 gap-3",
 		Children: []core.Node{
-			m.configSlider("config-light-r", "R", float64(light.R), 0, 255, 1, rawFormat, func(value float64) {
-				update(func(light *services.Light) { light.R = int(value) })
+			m.configSlider("config-light-r", "R", float64(light.Color.R), 0, 255, 1, rawFormat, func(value float64) {
+				update(func(light *services.Lighting) { light.Color.R = uint8(value) })
 			}),
-			m.configSlider("config-light-g", "G", float64(light.G), 0, 255, 1, rawFormat, func(value float64) {
-				update(func(light *services.Light) { light.G = int(value) })
+			m.configSlider("config-light-g", "G", float64(light.Color.G), 0, 255, 1, rawFormat, func(value float64) {
+				update(func(light *services.Lighting) { light.Color.G = uint8(value) })
 			}),
-			m.configSlider("config-light-b", "B", float64(light.B), 0, 255, 1, rawFormat, func(value float64) {
-				update(func(light *services.Light) { light.B = int(value) })
+			m.configSlider("config-light-b", "B", float64(light.Color.B), 0, 255, 1, rawFormat, func(value float64) {
+				update(func(light *services.Lighting) { light.Color.B = uint8(value) })
 			}),
 		},
 	}
-	colorCard := m.configCard(
+	preview := base.ColorSwatch{
+		TestID: "config-light-preview",
+		Color:  func() core.Color { return lightColor(light) },
+		Class:  "size-9 shrink-0 rounded-full border border-border shadow-sm",
+	}
+	colorCard := m.configCardTrailing(
 		locales.ConfigColor(m.cx),
-		fmt.Sprintf("%d, %d, %d", light.R, light.G, light.B),
+		fmt.Sprintf("%d, %d, %d", light.Color.R, light.Color.G, light.Color.B),
+		preview,
 		m.lightColorPicker(light, func(color core.Color) {
-			update(func(light *services.Light) { setLightColor(light, color) })
+			update(func(light *services.Lighting) { setLightColor(light, color) })
 		}, colorSliders, core.View{Class: "flex flex-wrap gap-3", Children: presetButtons}),
 	)
 
 	brightnessChildren := []core.Node{
 		m.configSlider("config-light-brightness", locales.ConfigBrightness(m.cx), float64(light.Brightness), 0, 255, 1, rawFormat, func(value float64) {
-			update(func(light *services.Light) { light.Brightness = int(value) })
+			update(func(light *services.Lighting) { light.Brightness = uint8(value) })
 		}),
 		m.configSlider("config-light-speed", locales.ConfigSpeed(m.cx), float64(light.Speed), 0, 2047, 1, rawFormat, func(value float64) {
-			update(func(light *services.Light) { light.SetSpeed(int(value)) })
+			update(func(light *services.Lighting) { light.Speed = uint16(value) })
 		}),
 		m.configSwitch("config-light-breathing", locales.ConfigBreathing(m.cx), light.Breathing, func(value bool) {
-			update(func(light *services.Light) { light.SetBreathing(value) })
+			update(func(light *services.Lighting) { light.Breathing = value })
 		}),
 	}
 	if len(state.Draft.Lights) > 1 {
@@ -117,10 +122,10 @@ func (m *Model) lightsEditor(state *State) core.Node {
 							continue
 						}
 						target := &snapshot.Lights[i]
-						target.R, target.G, target.B = source.R, source.G, source.B
+						target.Color = source.Color
 						target.Brightness = source.Brightness
-						target.SetSpeed(source.Speed)
-						target.SetBreathing(source.Breathing)
+						target.Speed = source.Speed
+						target.Breathing = source.Breathing
 					}
 				})
 			},
@@ -146,7 +151,7 @@ func (m *Model) lightsEditor(state *State) core.Node {
 	}
 }
 
-func (m *Model) lightZoneNav(lights []services.Light, selected int) core.Node {
+func (m *Model) lightZoneNav(lights []services.Lighting, selected int) core.Node {
 	const (
 		navClass = "flex flex-wrap gap-1 self-start rounded-lg border border-line bg-inset-soft p-1"
 		tabClass = "flex size-11 flex-col items-center justify-center gap-1 rounded-md border-2 text-[11px] font-bold "
@@ -158,7 +163,7 @@ func (m *Model) lightZoneNav(lights []services.Light, selected int) core.Node {
 		if index == selected {
 			class = tabClass + optionSelectedClass + " " + selectedRing2Class
 		}
-		color := core.RGB(uint32(light.R)<<16 | uint32(light.G)<<8 | uint32(light.B))
+		color := core.RGB(uint32(light.Color.R)<<16 | uint32(light.Color.G)<<8 | uint32(light.Color.B))
 		tabs = append(tabs, base.Button{
 			TestID: fmt.Sprintf("config-light-zone-%d", index),
 			Class:  class,
@@ -182,40 +187,39 @@ func (m *Model) lightZoneNav(lights []services.Light, selected int) core.Node {
 	return core.View{Class: navClass, Children: tabs}
 }
 
-func (m *Model) lightColorPicker(light services.Light, onChange func(core.Color), extra ...core.Node) core.Node {
+func (m *Model) lightColorPicker(light services.Lighting, onChange func(core.Color), extra ...core.Node) core.Node {
 	const (
-		pickerClass  = "flex flex-col gap-4"
-		previewClass = "flex h-24 items-center justify-center rounded-2xl border border-border"
-		areaClass    = "relative self-center rounded-xl border border-border shadow-sm"
-		hueClass     = "flex flex-col gap-2"
+		pickerClass = "flex flex-col gap-4"
+		areaClass   = "relative"
+		frameClass  = "relative self-center rounded-xl border border-border shadow-sm"
+		hueClass    = "flex flex-col gap-2"
 	)
 	children := []core.Node{
-		base.ColorSwatch{
-			TestID: "config-light-preview",
-			Class:  previewClass,
+		core.View{
+			Class: frameClass,
+			Style: core.Style{Padding: core.All(12)},
 			Children: []core.Node{
-				core.Icon{Class: "size-8 drop-shadow " + onColorTextClass, SVG: lucide.Lightbulb()},
+				base.ColorArea{
+					TestID: "config-light-sv",
+					Label:  locales.ConfigColorArea(m.cx),
+					Class:  areaClass,
+					Style: core.Style{
+						Width:  core.Pt(lightColorAreaSize),
+						Height: core.Pt(lightColorAreaSize),
+					},
+					PanelClass: "absolute inset-0",
+					PanelStyle: core.Style{CornerRadius: 12},
+					ThumbStyle: core.Style{
+						Width:        core.Pt(16),
+						Height:       core.Pt(16),
+						CornerRadius: 8,
+						BorderWidth:  2,
+						BorderColor:  core.RGBA(0xffffff, 0.95),
+						Shadows:      []core.BoxShadow{core.Ring(1, core.RGBA(0x000000, 0.55))},
+					},
+					FillThumb: true,
+				},
 			},
-		},
-		base.ColorArea{
-			TestID: "config-light-sv",
-			Label:  locales.ConfigColorArea(m.cx),
-			Class:  areaClass,
-			Style: core.Style{
-				Width:  core.Pt(lightColorAreaSize),
-				Height: core.Pt(lightColorAreaSize),
-			},
-			PanelClass: "absolute inset-0",
-			PanelStyle: core.Style{CornerRadius: 12},
-			ThumbStyle: core.Style{
-				Width:        core.Pt(16),
-				Height:       core.Pt(16),
-				CornerRadius: 8,
-				BorderWidth:  2,
-				BorderColor:  core.RGBA(0xffffff, 0.95),
-				Shadows:      []core.BoxShadow{core.Ring(1, core.RGBA(0x000000, 0.55))},
-			},
-			FillThumb: true,
 		},
 		core.View{
 			Class: hueClass,
@@ -269,8 +273,8 @@ func (m *Model) lightColorPicker(light services.Light, onChange func(core.Color)
 	}
 }
 
-func (m *Model) lightPresetButton(preset lightPreset, light services.Light, press func()) core.Node {
-	selected := light.R == preset.r && light.G == preset.g && light.B == preset.b
+func (m *Model) lightPresetButton(preset lightPreset, light services.Lighting, press func()) core.Node {
+	selected := int(light.Color.R) == preset.r && int(light.Color.G) == preset.g && int(light.Color.B) == preset.b
 	class := "size-10 rounded-full border-2 border-border shadow-sm"
 	if selected {
 		class += " ring-2 ring-selection-border ring-offset-2 ring-offset-surface"
@@ -312,13 +316,13 @@ func lightPresetLabel(cx *core.Scope, name string) string {
 	}
 }
 
-func lightColor(light services.Light) core.Color {
-	return core.RGB(uint32(light.R)<<16 | uint32(light.G)<<8 | uint32(light.B))
+func lightColor(light services.Lighting) core.Color {
+	return core.RGB(uint32(light.Color.R)<<16 | uint32(light.Color.G)<<8 | uint32(light.Color.B))
 }
 
-func setLightColor(light *services.Light, color core.Color) {
+func setLightColor(light *services.Lighting, color core.Color) {
 	value := uint32(color)
-	light.R = int(value >> 24 & 0xff)
-	light.G = int(value >> 16 & 0xff)
-	light.B = int(value >> 8 & 0xff)
+	light.Color.R = uint8(value >> 24 & 0xff)
+	light.Color.G = uint8(value >> 16 & 0xff)
+	light.Color.B = uint8(value >> 8 & 0xff)
 }

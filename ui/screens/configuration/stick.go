@@ -10,7 +10,8 @@ import (
 	"github.com/operaodev/gopad/locales"
 )
 
-// stickInputState is the live position of both controller sticks and triggers.
+// stickInputState is the live position of both controller sticks, triggers and
+// buttons.
 type stickInputState struct {
 	Connected    bool
 	LeftX        float32
@@ -19,12 +20,13 @@ type stickInputState struct {
 	RightY       float32
 	LeftTrigger  float32
 	RightTrigger float32
+	Buttons      [gamepad.ButtonCount]bool
 }
 
-// analogScreen reports whether the open section shows live analog input.
-func (m *Model) analogScreen() bool {
+// liveInputScreen reports whether the open section shows live controller input.
+func (m *Model) liveInputScreen() bool {
 	switch m.section() {
-	case SectionSticks, SectionTriggers, SectionMotors:
+	case SectionSticks, SectionButtons, SectionTriggers, SectionMotors:
 		return true
 	default:
 		return false
@@ -32,13 +34,13 @@ func (m *Model) analogScreen() bool {
 }
 
 func (m *Model) StartStickTracking() {
-	if m.stickStop != nil || !m.analogScreen() {
+	if m.stickStop != nil || !m.liveInputScreen() {
 		return
 	}
 	epoch := m.stickEpoch
 	var frame func(time.Time)
 	frame = func(time.Time) {
-		if epoch != m.stickEpoch || !m.analogScreen() {
+		if epoch != m.stickEpoch || !m.liveInputScreen() {
 			if epoch == m.stickEpoch {
 				m.stickStop = nil
 			}
@@ -68,6 +70,10 @@ func (m *Model) pollStickInput() {
 		return
 	}
 	m.stickGameID = pad.ID
+	var pressed [gamepad.ButtonCount]bool
+	for index := range pressed {
+		pressed[index] = pad.Buttons[gamepad.Button(index)] >= 0.5
+	}
 	m.stickInput.Set(stickInputState{
 		Connected:    true,
 		LeftX:        pad.Axes[gamepad.AxisLeftX],
@@ -76,6 +82,7 @@ func (m *Model) pollStickInput() {
 		RightY:       pad.Axes[gamepad.AxisRightY],
 		LeftTrigger:  pad.Buttons[gamepad.ButtonLT],
 		RightTrigger: pad.Buttons[gamepad.ButtonRT],
+		Buttons:      pressed,
 	})
 }
 

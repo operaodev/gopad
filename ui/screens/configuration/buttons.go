@@ -19,10 +19,10 @@ func (m *Model) buttonsEditor(state *State) core.Node {
 		editorClass = "flex flex-col gap-4"
 		listClass   = "grid grid-cols-1 gap-2 md:grid-cols-2"
 	)
-	pairs := state.Draft.Buttons.Pairs
+	entries := state.Draft.Buttons.Entries
 	layout := m.layout()
-	rows := make([]core.Node, 0, len(pairs))
-	for index, pair := range pairs {
+	rows := make([]core.Node, 0, len(entries))
+	for index, pair := range entries {
 		rows = append(rows, m.buttonListRow(index, pair, layout, state.PickingButton == index))
 	}
 	var list core.Node
@@ -49,12 +49,12 @@ func (m *Model) buttonsEditor(state *State) core.Node {
 }
 
 // buttonListRow shows one physical button and the output it currently sends.
-func (m *Model) buttonListRow(index int, pair services.ButtonMapping, layout Layout, selected bool) core.Node {
+func (m *Model) buttonListRow(index int, pair services.ButtonMappingEntry, layout Layout, selected bool) core.Node {
 	const (
-		rowClass      = "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors "
-		selectedClass = "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors "
-		sourceClass   = "flex size-8 shrink-0 items-center justify-center rounded-md bg-surface text-text"
-		outputClass   = "flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-line bg-surface px-2 py-1"
+		rowClass      = "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors "
+		selectedClass = "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors "
+		sourceClass   = "flex size-10 shrink-0 items-center justify-center rounded-md transition-colors "
+		outputClass   = "flex min-w-0 flex-1 items-center gap-2"
 	)
 	class := rowClass + optionSurfaceClass
 	if selected {
@@ -69,11 +69,18 @@ func (m *Model) buttonListRow(index int, pair services.ButtonMapping, layout Lay
 		},
 		Children: []core.Node{
 			core.View{
-				Class:    sourceClass,
-				Children: []core.Node{buttonKeyVisual(layout, pair.Input, "size-5")},
+				TestID: fmt.Sprintf("config-source-key-%d", index),
+				ClassFunc: func() string {
+					if m.buttonInputPressed(layout, pair.Input) {
+						return sourceClass + accentFillClass + " " + textOnAccentClass
+					}
+					return sourceClass + "bg-surface text-text"
+				},
+				Pressed:  func() bool { return m.buttonInputPressed(layout, pair.Input) },
+				Children: []core.Node{buttonKeyVisual(layout, pair.Input, "size-6")},
 			},
 			core.Icon{
-				Class: "size-3 shrink-0 " + textMutedClass,
+				Class: "size-4 shrink-0 " + textMutedClass,
 				SVG:   lucide.ChevronRight(),
 			},
 			core.View{
@@ -83,10 +90,6 @@ func (m *Model) buttonListRow(index int, pair services.ButtonMapping, layout Lay
 					core.View{
 						Class:    "flex min-w-0 items-center gap-2",
 						Children: buttonOutputChildren(layout, pair.Output, pair.Output != pair.Input),
-					},
-					core.Icon{
-						Class: "size-3 shrink-0 " + textMutedClass,
-						SVG:   lucide.ChevronsUpDown(),
 					},
 				},
 			},
@@ -110,7 +113,7 @@ func (m *Model) buttonCaptureDialog() core.Node {
 	return base.Dialog{
 		Open: func() bool {
 			state := m.Configuration()
-			return state.PickingButton >= 0 && state.PickingButton < len(state.Draft.Buttons.Pairs)
+			return state.PickingButton >= 0 && state.PickingButton < len(state.Draft.Buttons.Entries)
 		},
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
@@ -127,10 +130,10 @@ func (m *Model) buttonCaptureDialog() core.Node {
 		Children: []core.Node{
 			core.Dynamic(func(*core.Scope) core.Node {
 				state := m.Configuration()
-				if state.PickingButton < 0 || state.PickingButton >= len(state.Draft.Buttons.Pairs) {
+				if state.PickingButton < 0 || state.PickingButton >= len(state.Draft.Buttons.Entries) {
 					return core.View{}
 				}
-				pair := state.Draft.Buttons.Pairs[state.PickingButton]
+				pair := state.Draft.Buttons.Entries[state.PickingButton]
 				layout := m.layout()
 				inputName := buttonKeyLabel(layout, pair.Input)
 				if state.PickingList {
@@ -185,12 +188,12 @@ func (m *Model) buttonCaptureDialog() core.Node {
 	}
 }
 
-func (m *Model) buttonCaptureList(pair services.ButtonMapping, layout Layout) core.Node {
+func (m *Model) buttonCaptureList(pair services.ButtonMappingEntry, layout Layout) core.Node {
 	const (
 		titleClass = "text-lg font-semibold " + textPrimaryClass
 		hintClass  = "text-sm " + textMutedClass
 	)
-	pick := func(key services.KeyCode) {
+	pick := func(key services.Button) {
 		m.pickButtonOutput(key)
 	}
 	return core.View{
@@ -257,12 +260,12 @@ func (m *Model) showButtonCapturePress() {
 	m.cx.Post(m.startButtonCapture)
 }
 
-func (m *Model) pickButtonOutput(key services.KeyCode) {
+func (m *Model) pickButtonOutput(key services.Button) {
 	index := m.Configuration().PickingButton
 	if index >= 0 {
 		m.UpdateDraft(func(snapshot *Snapshot) {
-			if index < len(snapshot.Buttons.Pairs) {
-				snapshot.Buttons.Pairs[index].Output = key
+			if index < len(snapshot.Buttons.Entries) {
+				snapshot.Buttons.Entries[index].Output = key
 			}
 		})
 	}
@@ -318,10 +321,10 @@ func (m *Model) stopButtonCapture() {
 	m.buttonGameID = -1
 }
 
-func (m *Model) pollButtonCapture(previous *[gamepad.ButtonCount]bool) (services.KeyCode, bool) {
+func (m *Model) pollButtonCapture(previous *[gamepad.ButtonCount]bool) (services.Button, bool) {
 	pad, ok := m.input.Pad(m.cx, m.deviceName(), m.buttonGameID)
 	if !ok {
-		return 0, false
+		return "", false
 	}
 	m.buttonGameID = pad.ID
 	layout := m.layout()
@@ -336,96 +339,111 @@ func (m *Model) pollButtonCapture(previous *[gamepad.ButtonCount]bool) (services
 		}
 		previous[index] = pressed
 	}
-	return 0, false
+	return "", false
 }
 
-func buttonKeyCode(layout Layout, button gamepad.Button) (services.KeyCode, bool) {
+// buttonInputPressed reports whether the physical button mapped to key is down.
+func (m *Model) buttonInputPressed(layout Layout, key services.Button) bool {
+	input := m.stickInput.Get()
+	if !input.Connected {
+		return false
+	}
+	for index := range gamepad.ButtonCount {
+		button, ok := buttonKeyCode(layout, gamepad.Button(index))
+		if ok && button == key {
+			return input.Buttons[index]
+		}
+	}
+	return false
+}
+
+func buttonKeyCode(layout Layout, button gamepad.Button) (services.Button, bool) {
 	nintendo := layout == LayoutNintendo
 	switch button {
 	case gamepad.ButtonSouth:
 		if nintendo {
-			return services.KeyB, true
+			return services.ButtonB, true
 		}
-		return services.KeyA, true
+		return services.ButtonA, true
 	case gamepad.ButtonEast:
 		if nintendo {
-			return services.KeyA, true
+			return services.ButtonA, true
 		}
-		return services.KeyB, true
+		return services.ButtonB, true
 	case gamepad.ButtonWest:
 		if nintendo {
-			return services.KeyY, true
+			return services.ButtonY, true
 		}
-		return services.KeyX, true
+		return services.ButtonX, true
 	case gamepad.ButtonNorth:
 		if nintendo {
-			return services.KeyX, true
+			return services.ButtonX, true
 		}
-		return services.KeyY, true
+		return services.ButtonY, true
 	case gamepad.ButtonLB:
-		return services.KeyLB, true
+		return services.ButtonL1, true
 	case gamepad.ButtonRB:
-		return services.KeyRB, true
+		return services.ButtonR1, true
 	case gamepad.ButtonLT:
-		return services.KeyLT, true
+		return services.ButtonL2, true
 	case gamepad.ButtonRT:
-		return services.KeyRT, true
+		return services.ButtonR2, true
 	case gamepad.ButtonBack:
-		return services.KeySelect, true
+		return services.ButtonMinus, true
 	case gamepad.ButtonStart:
-		return services.KeyStart, true
+		return services.ButtonPlus, true
 	case gamepad.ButtonLeftStick:
-		return services.KeyL3, true
+		return services.ButtonL3, true
 	case gamepad.ButtonRightStick:
-		return services.KeyR3, true
+		return services.ButtonR3, true
 	case gamepad.ButtonDPadUp:
-		return services.KeyDpadUp, true
+		return services.ButtonUp, true
 	case gamepad.ButtonDPadDown:
-		return services.KeyDpadDown, true
+		return services.ButtonDown, true
 	case gamepad.ButtonDPadLeft:
-		return services.KeyDpadLeft, true
+		return services.ButtonLeft, true
 	case gamepad.ButtonDPadRight:
-		return services.KeyDpadRight, true
+		return services.ButtonRight, true
 	case gamepad.ButtonHome:
-		return services.KeyHome, true
+		return services.ButtonHome, true
 	default:
-		return services.KeyNone, false
+		return "", false
 	}
 }
 
-func buttonKeyLabel(layout Layout, key services.KeyCode) string {
+func buttonKeyLabel(layout Layout, key services.Button) string {
 	nintendo := layout == LayoutNintendo
 	switch key {
-	case services.KeyLB:
+	case services.ButtonL1:
 		if nintendo {
 			return "L"
 		}
 		return "LB"
-	case services.KeyRB:
+	case services.ButtonR1:
 		if nintendo {
 			return "R"
 		}
 		return "RB"
-	case services.KeyLT:
+	case services.ButtonL2:
 		if nintendo {
 			return "ZL"
 		}
 		return "LT"
-	case services.KeyRT:
+	case services.ButtonR2:
 		if nintendo {
 			return "ZR"
 		}
 		return "RT"
-	case services.KeySelect:
+	case services.ButtonMinus:
 		return "-"
-	case services.KeyStart:
+	case services.ButtonPlus:
 		return "+"
 	default:
 		return keyName(key)
 	}
 }
 
-func (m *Model) buttonOutputGroup(title, prefix string, keys []services.KeyCode, current services.KeyCode, layout Layout, onPick func(services.KeyCode)) core.Node {
+func (m *Model) buttonOutputGroup(title, prefix string, keys []services.Button, current services.Button, layout Layout, onPick func(services.Button)) core.Node {
 	return core.View{
 		Class: "flex flex-col gap-2",
 		Children: []core.Node{
@@ -438,7 +456,7 @@ func (m *Model) buttonOutputGroup(title, prefix string, keys []services.KeyCode,
 	}
 }
 
-func (m *Model) buttonOutputPalette(prefix string, keys []services.KeyCode, current services.KeyCode, layout Layout, onPick func(services.KeyCode)) core.Node {
+func (m *Model) buttonOutputPalette(prefix string, keys []services.Button, current services.Button, layout Layout, onPick func(services.Button)) core.Node {
 	children := make([]core.Node, 0, len(keys))
 	for _, key := range keys {
 		key := key
@@ -447,7 +465,7 @@ func (m *Model) buttonOutputPalette(prefix string, keys []services.KeyCode, curr
 	return core.View{Class: "flex flex-wrap gap-2", Children: children}
 }
 
-func (m *Model) buttonOutputKeyButton(prefix string, key, current services.KeyCode, layout Layout, onPick func(services.KeyCode)) core.Node {
+func (m *Model) buttonOutputKeyButton(prefix string, key, current services.Button, layout Layout, onPick func(services.Button)) core.Node {
 	const (
 		baseClass     = "flex size-11 items-center justify-center rounded-full px-1 text-[11px] font-semibold " + optionSurfaceClass
 		selectedClass = "flex size-11 items-center justify-center rounded-full px-1 text-[11px] font-bold " + accentFillClass + " " + textOnAccentClass + " " + selectedRing3Class
@@ -467,7 +485,7 @@ func (m *Model) buttonOutputKeyButton(prefix string, key, current services.KeyCo
 		})
 	}
 	return base.Button{
-		TestID: fmt.Sprintf("%s-%d", prefix, uint16(key)),
+		TestID: fmt.Sprintf("%s-%d", prefix, keyNumber(key)),
 		Class:  class,
 		Label:  label,
 		OnPress: func(core.PressEvent) {
@@ -477,12 +495,12 @@ func (m *Model) buttonOutputKeyButton(prefix string, key, current services.KeyCo
 	}
 }
 
-func buttonOutputChildren(layout Layout, key services.KeyCode, changed bool) []core.Node {
-	iconClass := "size-4"
-	labelClass := "truncate text-[11px] font-semibold " + textMutedClass
+func buttonOutputChildren(layout Layout, key services.Button, changed bool) []core.Node {
+	iconClass := "size-6"
+	labelClass := "truncate text-xs font-semibold " + textMutedClass
 	if changed {
 		iconClass += " " + textAccentClass
-		labelClass = "truncate text-[11px] font-semibold " + textAccentClass
+		labelClass = "truncate text-xs font-semibold " + textAccentClass
 	}
 	if icon := buttonKeyIcon(key); icon != nil {
 		return []core.Node{core.Icon{Class: iconClass, SVG: icon}}
@@ -493,7 +511,7 @@ func buttonOutputChildren(layout Layout, key services.KeyCode, changed bool) []c
 	}}
 }
 
-func buttonKeyVisual(layout Layout, key services.KeyCode, class string) core.Node {
+func buttonKeyVisual(layout Layout, key services.Button, class string) core.Node {
 	if icon := buttonKeyIcon(key); icon != nil {
 		return core.Icon{Class: class, SVG: icon}
 	}
@@ -505,30 +523,26 @@ func buttonKeyVisual(layout Layout, key services.KeyCode, class string) core.Nod
 	}
 }
 
-func buttonKeyIcon(key services.KeyCode) *core.SVG {
+func buttonKeyIcon(key services.Button) *core.SVG {
 	switch key {
-	case services.KeyDpadUp:
+	case services.ButtonUp:
 		return lucide.ArrowUp()
-	case services.KeyDpadDown:
+	case services.ButtonDown:
 		return lucide.ArrowDown()
-	case services.KeyDpadLeft:
+	case services.ButtonLeft:
 		return lucide.ArrowLeft()
-	case services.KeyDpadRight:
+	case services.ButtonRight:
 		return lucide.ArrowRight()
-	case services.KeySelect:
+	case services.ButtonMinus:
 		return lucide.Minus()
-	case services.KeyStart:
+	case services.ButtonPlus:
 		return lucide.Plus()
-	case services.KeyHome:
+	case services.ButtonHome:
 		return lucide.House()
-	case services.KeyNone:
+	case services.ButtonNone:
 		return lucide.Ban()
-	case services.KeySensor:
+	case services.ButtonSensor:
 		return lucide.Activity()
-	case 0x5d:
-		return lucide.Minus()
-	case 0x5e:
-		return lucide.Plus()
 	}
 	return icons.ControllerSource(key)
 }

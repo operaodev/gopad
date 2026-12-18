@@ -17,30 +17,28 @@ func (m *Model) turboEditor(state *State) core.Node {
 		keysClass   = "grid grid-cols-2 gap-3 sm:grid-cols-4"
 	)
 	turbo := state.Draft.Turbo
-	cycle := func(key services.KeyCode) {
+	cycle := func(key services.Button) {
 		m.UpdateDraft(func(snapshot *Snapshot) {
-			for i := range snapshot.Turbo.Keys {
-				if snapshot.Turbo.Keys[i].Key != key {
+			for i := range snapshot.Turbo.Entries {
+				if snapshot.Turbo.Entries[i].Button != key {
 					continue
 				}
-				switch snapshot.Turbo.Keys[i].Mode {
-				case services.TurboNone:
-					snapshot.Turbo.Keys[i].Mode = services.TurboManual
-				case services.TurboManual:
-					snapshot.Turbo.Keys[i].Mode = services.TurboAutomatic
+				switch snapshot.Turbo.Entries[i].Mode {
+				case services.TurboModeOff:
+					snapshot.Turbo.Entries[i].Mode = services.TurboModeManual
+				case services.TurboModeManual:
+					snapshot.Turbo.Entries[i].Mode = services.TurboModeAuto
 				default:
-					snapshot.Turbo.Keys[i].Mode = services.TurboNone
+					snapshot.Turbo.Entries[i].Mode = services.TurboModeOff
 				}
 				return
 			}
-			snapshot.Turbo.Keys = append(snapshot.Turbo.Keys, services.TurboKey{Key: key, Mode: services.TurboManual})
 		})
 	}
 
-	keys := make([]core.Node, 0, len(turbo.Supported))
-	for _, key := range turbo.Supported {
-		mode := turboMode(turbo.Keys, key)
-		keys = append(keys, m.turboKeyButton(key, mode, func() { cycle(key) }))
+	keys := make([]core.Node, 0, len(turbo.Entries))
+	for _, entry := range turbo.Entries {
+		keys = append(keys, m.turboKeyButton(entry.Button, entry.Mode, func() { cycle(entry.Button) }))
 	}
 	var grid core.Node
 	if len(keys) == 0 {
@@ -74,13 +72,13 @@ func (m *Model) turboEditor(state *State) core.Node {
 					"config-turbo-speed",
 					locales.ConfigSpeed(m.cx),
 					float64(turbo.Speed),
-					0,
-					255,
+					float64(services.TurboSpeedMin),
+					float64(services.TurboSpeedMax),
 					1,
 					rawFormat,
 					func(value float64) {
 						m.UpdateDraft(func(snapshot *Snapshot) {
-							snapshot.Turbo.Speed = byte(value)
+							snapshot.Turbo.Speed = services.TurboSpeed(value)
 						})
 					},
 				),
@@ -114,7 +112,7 @@ func (m *Model) turboModeLegend() core.Node {
 	}
 }
 
-func (m *Model) turboKeyButton(key services.KeyCode, mode services.TurboMode, press func()) core.Node {
+func (m *Model) turboKeyButton(key services.Button, mode services.TurboMode, press func()) core.Node {
 	const (
 		buttonClass = "flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-2 py-3 transition-colors"
 		iconClass   = "size-8"
@@ -124,11 +122,11 @@ func (m *Model) turboKeyButton(key services.KeyCode, mode services.TurboMode, pr
 	class := buttonClass + " border-line bg-inset-soft text-text-muted"
 	iconColor := core.Color(0)
 	switch mode {
-	case services.TurboManual:
+	case services.TurboModeManual:
 		class = buttonClass + " border-selection-border bg-selected-fill text-accent"
 		iconColor = m.cx.Palette().Accent
 		modeLabel = locales.ConfigManual(m.cx)
-	case services.TurboAutomatic:
+	case services.TurboModeAuto:
 		class = buttonClass + " border-warning-border bg-warning-surface text-warning-text"
 		if color, ok := m.cx.Palette().Colors["warning-text"]; ok {
 			iconColor = color
@@ -151,7 +149,7 @@ func (m *Model) turboKeyButton(key services.KeyCode, mode services.TurboMode, pr
 		}
 	}
 	return base.Button{
-		TestID: fmt.Sprintf("config-turbo-key-%d", uint16(key)),
+		TestID: fmt.Sprintf("config-turbo-key-%d", keyNumber(key)),
 		Class:  class,
 		Label:  keyName(key) + ": " + modeLabel,
 		OnPress: func(core.PressEvent) {
@@ -167,16 +165,12 @@ func (m *Model) turboKeyButton(key services.KeyCode, mode services.TurboMode, pr
 	}
 }
 
-// TurboMode returns the turbo mode assigned to a key.
-func TurboMode(keys []services.TurboKey, key services.KeyCode) services.TurboMode {
-	return turboMode(keys, key)
-}
-
-func turboMode(keys []services.TurboKey, key services.KeyCode) services.TurboMode {
-	for _, candidate := range keys {
-		if candidate.Key == key {
-			return candidate.Mode
+// TurboMode returns the turbo mode assigned to a button.
+func TurboMode(entries []services.TurboMappingEntry, button services.Button) services.TurboMode {
+	for _, entry := range entries {
+		if entry.Button == button {
+			return entry.Mode
 		}
 	}
-	return services.TurboNone
+	return services.TurboModeOff
 }

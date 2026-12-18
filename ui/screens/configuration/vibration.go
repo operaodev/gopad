@@ -13,38 +13,71 @@ import (
 	"github.com/operaodev/gopad/services"
 )
 
+type vibrationMotorSpec struct {
+	sliderID string
+	buttonID string
+	label    func(*core.Scope) string
+	left     float64
+	top      float64
+}
+
+// vibrationMotorSpecs keeps the legacy labels and test IDs for the four
+// possible firmware motor slots.
+var vibrationMotorSpecs = [...]vibrationMotorSpec{
+	{"config-vibration-left", "config-vibration-left-motor", locales.ConfigLeft, 22, 72},
+	{"config-vibration-right", "config-vibration-right-motor", locales.ConfigRight, 78, 72},
+	{"config-vibration-left-shock", "config-vibration-left-shock-motor", locales.ConfigLeftShock, 22, 20},
+	{"config-vibration-right-shock", "config-vibration-right-shock-motor", locales.ConfigRightShock, 78, 20},
+}
+
 func (m *Model) vibrationEditor(state *State) core.Node {
 	const (
 		editorID      = "config-vibration-editor"
 		editorClass   = "grid grid-cols-1 gap-4 md:grid-cols-2"
 		controlsClass = "flex flex-col gap-4"
 	)
-	motor := state.Draft.Motors
-	setLevel := func(which string, percent float64) {
+	vibration := state.Draft.Vibration
+	if len(vibration.Motors) == 0 {
+		return core.View{
+			TestID: editorID,
+			Class:  editorClass,
+			Children: []core.Node{
+				m.configCard(locales.CapabilitiesMotors(m.cx), locales.ConfigInvalid(m.cx)),
+			},
+		}
+	}
+	setLevel := func(index int, percent float64) {
 		m.UpdateDraft(func(snapshot *Snapshot) {
-			value := configRaw(percent)
-			switch which {
-			case "left":
-				snapshot.Motors.Left = value
-			case "right":
-				snapshot.Motors.Right = value
-			case "leftShock":
-				snapshot.Motors.LeftShock = value
-			case "rightShock":
-				snapshot.Motors.RightShock = value
+			if index >= 0 && index < len(snapshot.Vibration.Motors) {
+				snapshot.Vibration.Motors[index].Percent = clampUnit(percent / 100)
 			}
 		})
 	}
-	shutdownInfinite := motor.ShutdownInfinite()
+	shutdownInfinite := vibration.ShutdownInfinite
 	shutdown := 0.0
 	if !shutdownInfinite {
-		shutdown = math.Round(motor.ShutdownAfter().Seconds())
+		shutdown = math.Round(vibration.ShutdownAfter.Seconds())
 	}
 	shutdownLabel := func(value float64) string {
 		if shutdownInfinite {
 			return locales.ConfigShutdownOff(m.cx)
 		}
 		return locales.ConfigSeconds(m.cx, fmt.Sprintf("%.0f", value))
+	}
+
+	sliders := make([]core.Node, 0, len(vibration.Motors))
+	for index, motor := range vibration.Motors {
+		spec := vibrationMotorSpecAt(index)
+		sliders = append(sliders, m.configSlider(
+			spec.sliderID,
+			spec.label(m.cx),
+			math.Round(clampUnit(motor.Percent)*100),
+			0,
+			100,
+			1,
+			percentFormat,
+			func(value float64) { setLevel(index, value) },
+		))
 	}
 
 	return core.View{
@@ -57,7 +90,7 @@ func (m *Model) vibrationEditor(state *State) core.Node {
 				core.View{
 					Class: "flex flex-1 items-center justify-center",
 					Children: []core.Node{
-						m.vibrationStage(motor),
+						m.vibrationStage(vibration),
 					},
 				},
 			),
@@ -67,46 +100,7 @@ func (m *Model) vibrationEditor(state *State) core.Node {
 					m.configCard(
 						locales.ConfigIntensity(m.cx),
 						"",
-						m.configSlider(
-							"config-vibration-left",
-							locales.ConfigLeft(m.cx),
-							configPercent(motor.Left),
-							0,
-							100,
-							1,
-							percentFormat,
-							func(value float64) { setLevel("left", value) },
-						),
-						m.configSlider(
-							"config-vibration-right",
-							locales.ConfigRight(m.cx),
-							configPercent(motor.Right),
-							0,
-							100,
-							1,
-							percentFormat,
-							func(value float64) { setLevel("right", value) },
-						),
-						m.configSlider(
-							"config-vibration-left-shock",
-							locales.ConfigLeftShock(m.cx),
-							configPercent(motor.LeftShock),
-							0,
-							100,
-							1,
-							percentFormat,
-							func(value float64) { setLevel("leftShock", value) },
-						),
-						m.configSlider(
-							"config-vibration-right-shock",
-							locales.ConfigRightShock(m.cx),
-							configPercent(motor.RightShock),
-							0,
-							100,
-							1,
-							percentFormat,
-							func(value float64) { setLevel("rightShock", value) },
-						),
+						sliders...,
 					),
 					m.configCard(
 						locales.ConfigTimer(m.cx),
@@ -117,11 +111,12 @@ func (m *Model) vibrationEditor(state *State) core.Node {
 							shutdownInfinite,
 							func(value bool) {
 								m.UpdateDraft(func(snapshot *Snapshot) {
+									snapshot.Vibration.ShutdownInfinite = value
 									if value {
-										snapshot.Motors.SetShutdownInfinite()
+										snapshot.Vibration.ShutdownAfter = 0
 										return
 									}
-									_ = snapshot.Motors.SetShutdownAfter(5 * time.Minute)
+									snapshot.Vibration.ShutdownAfter = 5 * time.Minute
 								})
 							},
 						),
@@ -135,7 +130,8 @@ func (m *Model) vibrationEditor(state *State) core.Node {
 							shutdownLabel,
 							func(value float64) {
 								m.UpdateDraft(func(snapshot *Snapshot) {
-									_ = snapshot.Motors.SetShutdownAfter(time.Duration(value) * time.Second)
+									snapshot.Vibration.ShutdownInfinite = false
+									snapshot.Vibration.ShutdownAfter = time.Duration(value) * time.Second
 								})
 							},
 						),
@@ -146,65 +142,58 @@ func (m *Model) vibrationEditor(state *State) core.Node {
 	}
 }
 
-// vibrationStage places the four motor gauges around the centered all-motors
-// button.
-func (m *Model) vibrationStage(motor services.MotorConfig) core.Node {
-	const stageClass = "relative h-80 w-full"
-	return core.View{
-		Class: stageClass,
-		Children: []core.Node{
-			m.vibrationMotorButton(
-				"config-vibration-left-motor",
-				locales.ConfigLeft(m.cx),
-				motor.Left,
-				22,
-				72,
-				float64(motor.Left)/255,
-				0,
-			),
-			m.vibrationMotorButton(
-				"config-vibration-right-motor",
-				locales.ConfigRight(m.cx),
-				motor.Right,
-				78,
-				72,
-				0,
-				float64(motor.Right)/255,
-			),
-			m.vibrationMotorButton(
-				"config-vibration-left-shock-motor",
-				locales.ConfigLeftShock(m.cx),
-				motor.LeftShock,
-				22,
-				20,
-				float64(motor.LeftShock)/255,
-				0,
-			),
-			m.vibrationMotorButton(
-				"config-vibration-right-shock-motor",
-				locales.ConfigRightShock(m.cx),
-				motor.RightShock,
-				78,
-				20,
-				0,
-				float64(motor.RightShock)/255,
-			),
-			m.vibrationAllButton(motor),
-		},
+func vibrationMotorSpecAt(index int) vibrationMotorSpec {
+	if index >= 0 && index < len(vibrationMotorSpecs) {
+		return vibrationMotorSpecs[index]
+	}
+	return vibrationMotorSpec{
+		sliderID: fmt.Sprintf("config-vibration-motor-%d", index+1),
+		buttonID: fmt.Sprintf("config-vibration-motor-%d-button", index+1),
+		label:    func(*core.Scope) string { return fmt.Sprintf("Motor %d", index+1) },
 	}
 }
 
-func (m *Model) vibrationMotorButton(testID, label string, raw int, leftPct, topPct float64, low, high float64) core.Node {
+// vibrationStage places the motor gauges around the centered all-motors button.
+func (m *Model) vibrationStage(vibration services.Vibration) core.Node {
+	const stageClass = "relative h-80 w-full"
+	children := make([]core.Node, 0, len(vibration.Motors)+1)
+	for index, motor := range vibration.Motors {
+		spec := vibrationMotorSpecAt(index)
+		percent := clampUnit(motor.Percent)
+		low, high := 0.0, 0.0
+		if index%2 == 0 {
+			low = percent
+		} else {
+			high = percent
+		}
+		children = append(children, m.vibrationMotorButton(
+			spec.buttonID,
+			spec.label(m.cx),
+			percent,
+			spec.left,
+			spec.top,
+			low,
+			high,
+		))
+	}
+	children = append(children, m.vibrationAllButton(vibration))
+	return core.View{
+		Class:    stageClass,
+		Children: children,
+	}
+}
+
+func (m *Model) vibrationMotorButton(testID, label string, percent, leftPct, topPct, low, high float64) core.Node {
 	const (
 		gaugeClass = "flex size-24 flex-col items-center justify-center gap-0.5 rounded-full border-2 shadow-lg"
 		valueClass = "text-sm font-bold"
 		labelClass = "max-w-[84px] text-center text-[9px] font-semibold leading-tight"
 	)
-	percent := configPercent(raw)
+	level := clampUnit(percent)
+	pct := math.Round(level * 100)
 	fill := m.vibrationFill()
 	palette := m.cx.Palette()
 	accent := palette.Accent
-	level := percent / 100
 	return base.Button{
 		TestID: testID,
 		Class:  gaugeClass,
@@ -220,7 +209,7 @@ func (m *Model) vibrationMotorButton(testID, label string, raw int, leftPct, top
 			BorderColor: accent.Faded(float32(0.30 + level*0.70)),
 			Overflow:    core.Hidden,
 		},
-		Label: label + " " + percentFormat(percent),
+		Label: label + " " + percentFormat(pct),
 		OnPress: func(core.PressEvent) {
 			m.previewRumble(low, high)
 		},
@@ -231,7 +220,7 @@ func (m *Model) vibrationMotorButton(testID, label string, raw int, leftPct, top
 					Left:        core.Pct(0),
 					Right:       core.Pct(0),
 					Bottom:      core.Pct(0),
-					Height:      core.Pct(float32(percent)),
+					Height:      core.Pct(float32(pct)),
 					Background:  fill.Faded(float32(0.18 + level*0.14)),
 					Borders:     core.Edges{Top: 1},
 					BorderColor: accent.Faded(0.75),
@@ -249,7 +238,7 @@ func (m *Model) vibrationMotorButton(testID, label string, raw int, leftPct, top
 				Style: core.Style{
 					Color: accent,
 				},
-				ContentFunc: func() string { return percentFormat(percent) },
+				ContentFunc: func() string { return percentFormat(pct) },
 			},
 			core.Text{
 				Class: labelClass,
@@ -262,7 +251,7 @@ func (m *Model) vibrationMotorButton(testID, label string, raw int, leftPct, top
 	}
 }
 
-func (m *Model) vibrationAllButton(motor services.MotorConfig) core.Node {
+func (m *Model) vibrationAllButton(vibration services.Vibration) core.Node {
 	const (
 		buttonClass = "flex size-12 items-center justify-center rounded-full border border-selection-border bg-accent-fill text-accent-ink shadow-lg"
 		iconClass   = "size-6"
@@ -281,8 +270,15 @@ func (m *Model) vibrationAllButton(motor services.MotorConfig) core.Node {
 		},
 		Label: locales.ConfigVibrateAll(m.cx),
 		OnPress: func(core.PressEvent) {
-			left := max(float64(motor.Left), float64(motor.LeftShock)) / 255
-			right := max(float64(motor.Right), float64(motor.RightShock)) / 255
+			left, right := 0.0, 0.0
+			for index, motor := range vibration.Motors {
+				percent := clampUnit(motor.Percent)
+				if index%2 == 0 {
+					left = max(left, percent)
+				} else {
+					right = max(right, percent)
+				}
+			}
 			m.previewRumble(left, right)
 		},
 		Children: []core.Node{

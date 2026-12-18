@@ -121,17 +121,33 @@ configApplyAll: Aplicar a todas las zonas
 configMacroSlot: "Macro {name}"
 configMacroStep: "Paso {number}"
 configMacroAddStep: Añadir paso
+configMacroClear: Limpiar macro
 configMacroDuplicate: Duplicar
 configMacroDelete: Eliminar
+configMacroDeleteStepTitle: ¿Eliminar paso?
+configMacroDeleteStepMessage: Este paso se eliminará de la macro. El resto de pasos mantiene su orden.
 configMacroDone: Listo
 configMacroSteps: Pasos
 configMacroEmpty: Aún no hay pasos.
 configMacroEditStep: Editar paso de macro
 configMacroPause: Pausa
 configMacroHold: Mantener
-configMacroReleaseHint: Cada paso suelta sus botones al terminar la pulsación y espera su pausa.
+configMacroReleaseHint: Cada paso suelta sus botones y direcciones al terminar la pulsación y espera su pausa.
 configMacroDuration: Duración
 configMacroButtons: Botones
+configMacroDirections: Direcciones
+configMacroDPad: Cruceta
+configMacroLeftStick: Stick izquierdo
+configMacroRightStick: Stick derecho
+configDirectionNeutral: Neutro
+configDirectionUp: Arriba
+configDirectionUpRight: Arriba-derecha
+configDirectionRight: Derecha
+configDirectionDownRight: Abajo-derecha
+configDirectionDown: Abajo
+configDirectionDownLeft: Abajo-izquierda
+configDirectionLeft: Izquierda
+configDirectionUpLeft: Arriba-izquierda
 configMs: "{value} ms"
 configSeconds: "{value} s"
 protocolLabel: Protocolo

@@ -2,7 +2,6 @@ package configuration
 
 import (
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -55,6 +54,22 @@ func (m *Model) Footer(state *State, section Section) core.Node {
 					m.configActionButton(resetID, locales.ConfigReset(m.cx), false, !dirty || state.Saving, func() { m.ResetSection(section) }),
 					m.configActionButton(saveID, locales.ConfigSave(m.cx), true, !dirty || !valid || state.Saving, func() { m.Save(section) }),
 				},
+			},
+		},
+	}
+}
+
+func (m *Model) configDangerActionButton(testID, label string, press func()) core.Node {
+	return base.Button{
+		TestID: testID,
+		Class:  configActionDangerClass,
+		Label:  label,
+		OnPress: func(core.PressEvent) {
+			press()
+		},
+		Children: []core.Node{
+			core.Text{
+				ContentFunc: func() string { return label },
 			},
 		},
 	}
@@ -119,32 +134,49 @@ func (m *Model) configAnalogCard(title, subtitle string, children ...core.Node) 
 }
 
 func (m *Model) configCard(title, subtitle string, children ...core.Node) core.Node {
+	return m.configCardTrailing(title, subtitle, nil, children...)
+}
+
+// configCardTrailing is configCard with a node at the right of its heading.
+func (m *Model) configCardTrailing(title, subtitle string, trailing core.Node, children ...core.Node) core.Node {
 	const (
 		cardClass   = panelClass + " flex flex-col gap-4 p-4 md:p-5"
 		headerClass = "flex flex-col gap-1"
 	)
-	return core.View{
-		Class: cardClass,
-		Children: append([]core.Node{
-			core.View{
-				Class: headerClass,
-				Children: []core.Node{
-					core.Text{
-						Class:       sectionTitleClass,
-						ContentFunc: func() string { return title },
-					},
-					core.Show{
-						When: func() bool { return subtitle != "" },
-						Then: func(*core.Scope) core.Node {
-							return core.Text{
-								Class:       mutedTextClass,
-								ContentFunc: func() string { return subtitle },
-							}
-						},
-					},
+	header := core.View{
+		Class: headerClass,
+		Children: []core.Node{
+			core.Text{
+				Class:       sectionTitleClass,
+				ContentFunc: func() string { return title },
+			},
+			core.Show{
+				When: func() bool { return subtitle != "" },
+				Then: func(*core.Scope) core.Node {
+					return core.Text{
+						Class:       mutedTextClass,
+						ContentFunc: func() string { return subtitle },
+					}
 				},
 			},
-		}, children...),
+		},
+	}
+	var heading core.Node = header
+	if trailing != nil {
+		heading = core.View{
+			Class: "flex items-start justify-between gap-3",
+			Children: []core.Node{
+				core.View{
+					Class:    "min-w-0 flex-1 " + headerClass,
+					Children: header.Children,
+				},
+				trailing,
+			},
+		}
+	}
+	return core.View{
+		Class:    cardClass,
+		Children: append([]core.Node{heading}, children...),
 	}
 }
 
@@ -414,13 +446,13 @@ func (m *Model) configIconButton(testID, label string, icon *core.SVG, press fun
 	}
 }
 
-func (m *Model) configKeyPalette(prefix string, keys []services.KeyCode, current services.KeyCode, onPick func(services.KeyCode)) core.Node {
+func (m *Model) configKeyPalette(prefix string, keys []services.Button, current services.Button, onPick func(services.Button)) core.Node {
 	const paletteClass = "flex flex-wrap gap-2"
 	children := make([]core.Node, 0, len(keys))
 	for _, key := range keys {
 		key := key
 		children = append(children, m.configKeyButton(
-			fmt.Sprintf("%s-%d", prefix, uint16(key)),
+			fmt.Sprintf("%s-%d", prefix, keyNumber(key)),
 			keyName(key),
 			key,
 			key == current,
@@ -433,7 +465,7 @@ func (m *Model) configKeyPalette(prefix string, keys []services.KeyCode, current
 	}
 }
 
-func (m *Model) configKeyButton(testID, label string, key services.KeyCode, selected bool, press func()) core.Node {
+func (m *Model) configKeyButton(testID, label string, key services.Button, selected bool, press func()) core.Node {
 	const (
 		baseClass     = "flex size-11 items-center justify-center rounded-full px-1 text-[11px] font-semibold " + optionSurfaceClass
 		selectedClass = "flex size-11 items-center justify-center rounded-full px-1 text-[11px] font-bold " + accentFillClass + " " + textOnAccentClass + " " + selectedRing3Class
@@ -521,12 +553,4 @@ func (m *Model) loadingCard(message string) core.Node {
 			},
 		},
 	}
-}
-
-func configPercent(raw int) float64 {
-	return math.Round(float64(raw) * 100 / 255)
-}
-
-func configRaw(percent float64) int {
-	return int(math.Round(percent * 255 / 100))
 }

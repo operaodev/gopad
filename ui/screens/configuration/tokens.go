@@ -37,6 +37,7 @@ const (
 
 	configActionClass        = theme.ConfigAction
 	configActionPrimaryClass = theme.ConfigActionPrimary
+	configActionDangerClass  = "rounded-lg border border-danger-border px-4 py-2 text-sm font-semibold " + textDangerClass + " hover:bg-danger-hover"
 	iconButtonClass          = theme.IconButton
 	chipClass                = theme.Chip
 

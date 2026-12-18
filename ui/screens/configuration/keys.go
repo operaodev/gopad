@@ -1,10 +1,6 @@
 package configuration
 
-import (
-	"fmt"
-
-	"github.com/operaodev/gopad/services"
-)
+import "github.com/operaodev/gopad/services"
 
 // Layout is the physical button-label family drawn by the controller preview.
 type Layout uint8
@@ -14,92 +10,128 @@ const (
 	LayoutNintendo
 )
 
-func gamepadOutputKeys() []services.KeyCode {
-	return []services.KeyCode{
-		services.KeyA, services.KeyB, services.KeyX, services.KeyY,
-		services.KeyLB, services.KeyRB, services.KeyLT, services.KeyRT,
-		services.KeyDpadUp, services.KeyDpadDown, services.KeyDpadLeft, services.KeyDpadRight,
-		services.KeySelect, services.KeyStart, services.KeyL3, services.KeyR3,
-		services.KeyHome, services.KeyL4, services.KeyR4, services.KeyL5, services.KeyR5,
-		services.KeyML, services.KeyMR,
+func gamepadOutputKeys() []services.Button {
+	return []services.Button{
+		services.ButtonA, services.ButtonB, services.ButtonX, services.ButtonY,
+		services.ButtonL1, services.ButtonR1, services.ButtonL2, services.ButtonR2,
+		services.ButtonUp, services.ButtonDown, services.ButtonLeft, services.ButtonRight,
+		services.ButtonMinus, services.ButtonPlus, services.ButtonL3, services.ButtonR3,
+		services.ButtonHome, services.ButtonL4, services.ButtonR4, services.ButtonL5, services.ButtonR5,
+		services.ButtonML, services.ButtonMR,
 	}
 }
 
-func specialOutputKeys() []services.KeyCode {
-	return []services.KeyCode{services.KeySensor, services.KeyNone}
+func specialOutputKeys() []services.Button {
+	return []services.Button{services.ButtonSensor, services.ButtonNone}
 }
 
-func allOutputKeys() []services.KeyCode {
-	keys := append([]services.KeyCode(nil), gamepadOutputKeys()...)
+func allOutputKeys() []services.Button {
+	keys := append([]services.Button(nil), gamepadOutputKeys()...)
 	keys = append(keys, specialOutputKeys()...)
 	return keys
 }
 
-func keyName(key services.KeyCode) string {
-	switch key {
-	case services.KeyA:
-		return "A"
-	case services.KeyB:
-		return "B"
-	case services.KeyX:
-		return "X"
-	case services.KeyY:
-		return "Y"
-	case services.KeyLB:
-		return "LB"
-	case services.KeyRB:
-		return "RB"
-	case services.KeyLT:
-		return "LT"
-	case services.KeyRT:
-		return "RT"
-	case services.KeySelect:
-		return "Select"
-	case services.KeyStart:
-		return "Start"
-	case services.KeyL3:
-		return "L3"
-	case services.KeyR3:
-		return "R3"
-	case services.KeyDpadDown:
-		return "D-Pad ↓"
-	case services.KeyDpadUp:
-		return "D-Pad ↑"
-	case services.KeyDpadRight:
-		return "D-Pad →"
-	case services.KeyDpadLeft:
-		return "D-Pad ←"
-	case services.KeyHome:
-		return "Home"
-	case services.KeyL3D:
-		return "L3D"
-	case services.KeyR3D:
-		return "R3D"
-	case services.KeyL4:
-		return "L4"
-	case services.KeyR4:
-		return "R4"
-	case services.KeyL5:
-		return "L5"
-	case services.KeyR5:
-		return "R5"
-	case services.KeyML:
-		return "ML"
-	case services.KeyMR:
-		return "MR"
-	case services.KeySensor:
-		return "Sensor"
-	case services.KeyNone:
-		return "None"
-	case 0x5d:
-		return "−"
-	case 0x5e:
-		return "+"
-	}
-	return fmt.Sprintf("0x%X", uint16(key))
+// namedKeyNumbers preserves the stable numeric UI test IDs used across the
+// configuration screens. They are presentation identifiers, not wire codes.
+var namedKeyNumbers = map[services.Button]uint16{
+	services.ButtonA:      0x01,
+	services.ButtonB:      0x02,
+	services.ButtonX:      0x03,
+	services.ButtonY:      0x04,
+	services.ButtonL1:     0x05,
+	services.ButtonR1:     0x06,
+	services.ButtonL2:     0x07,
+	services.ButtonR2:     0x08,
+	services.ButtonMinus:  0x09,
+	services.ButtonPlus:   0x0a,
+	services.ButtonL3:     0x0b,
+	services.ButtonR3:     0x0c,
+	services.ButtonDown:   0x0d,
+	services.ButtonUp:     0x0e,
+	services.ButtonRight:  0x0f,
+	services.ButtonLeft:   0x10,
+	services.ButtonHome:   0x11,
+	services.ButtonL3D:    0x12,
+	services.ButtonR3D:    0x13,
+	services.ButtonL4:     0x14,
+	services.ButtonR4:     0x15,
+	services.ButtonL5:     0x16,
+	services.ButtonR5:     0x17,
+	services.ButtonML:     0x18,
+	services.ButtonMR:     0x19,
+	services.ButtonSensor: 0xdc,
+	services.ButtonNone:   0x800,
 }
 
-func containsKey(keys []services.KeyCode, key services.KeyCode) bool {
+// keyNumber returns the stable UI test identifier number for a button.
+func keyNumber(key services.Button) uint16 {
+	return namedKeyNumbers[key]
+}
+
+func keyName(key services.Button) string {
+	switch key {
+	case services.ButtonA:
+		return "A"
+	case services.ButtonB:
+		return "B"
+	case services.ButtonX:
+		return "X"
+	case services.ButtonY:
+		return "Y"
+	case services.ButtonL1:
+		return "LB"
+	case services.ButtonR1:
+		return "RB"
+	case services.ButtonL2:
+		return "LT"
+	case services.ButtonR2:
+		return "RT"
+	case services.ButtonMinus:
+		return "Select"
+	case services.ButtonPlus:
+		return "Start"
+	case services.ButtonL3:
+		return "L3"
+	case services.ButtonR3:
+		return "R3"
+	case services.ButtonDown:
+		return "D-Pad ↓"
+	case services.ButtonUp:
+		return "D-Pad ↑"
+	case services.ButtonRight:
+		return "D-Pad →"
+	case services.ButtonLeft:
+		return "D-Pad ←"
+	case services.ButtonHome:
+		return "Home"
+	case services.ButtonL3D:
+		return "L3D"
+	case services.ButtonR3D:
+		return "R3D"
+	case services.ButtonL4:
+		return "L4"
+	case services.ButtonR4:
+		return "R4"
+	case services.ButtonL5:
+		return "L5"
+	case services.ButtonR5:
+		return "R5"
+	case services.ButtonML:
+		return "ML"
+	case services.ButtonMR:
+		return "MR"
+	case services.ButtonSensor:
+		return "Sensor"
+	case services.ButtonNone:
+		return "None"
+	}
+	if key == "" {
+		return "—"
+	}
+	return string(key)
+}
+
+func containsKey(keys []services.Button, key services.Button) bool {
 	for _, candidate := range keys {
 		if candidate == key {
 			return true
@@ -108,11 +140,11 @@ func containsKey(keys []services.KeyCode, key services.KeyCode) bool {
 	return false
 }
 
-func toggleKey(keys []services.KeyCode, key services.KeyCode) []services.KeyCode {
+func toggleKey(keys []services.Button, key services.Button) []services.Button {
 	for i, candidate := range keys {
 		if candidate == key {
-			return append(append([]services.KeyCode(nil), keys[:i]...), keys[i+1:]...)
+			return append(append([]services.Button(nil), keys[:i]...), keys[i+1:]...)
 		}
 	}
-	return append(append([]services.KeyCode(nil), keys...), key)
+	return append(append([]services.Button(nil), keys...), key)
 }

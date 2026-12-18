@@ -9,26 +9,50 @@ import (
 
 func TestCompactMacroKeepsPausesOnlyBeforeButtons(t *testing.T) {
 	steps := []services.MacroStep{
-		{Duration: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
+		{Duration: 20 * time.Millisecond, Buttons: []services.Button{services.ButtonA}},
 		{Duration: 20 * time.Millisecond},
 		{Duration: 20 * time.Millisecond},
-		{Duration: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},
+		{Duration: 20 * time.Millisecond, Buttons: []services.Button{services.ButtonB}},
 		{Duration: 20 * time.Millisecond},
 	}
 	got := compactMacroSteps(steps)
 	if len(got) != 3 {
 		t.Fatalf("compacted steps = %d, want 3", len(got))
 	}
-	if len(got[1].Buttons) != 0 || got[2].Buttons[0] != services.KeyB {
+	if len(got[1].Buttons) != 0 || got[2].Buttons[0] != services.ButtonB {
 		t.Fatalf("compacted macro = %+v", got)
+	}
+}
+
+func TestCompactMacroKeepsStickDirections(t *testing.T) {
+	steps := []services.MacroStep{
+		{Duration: 20 * time.Millisecond, LeftStick: services.StickUpRight},
+		{Duration: 20 * time.Millisecond},
+	}
+	got := compactMacroSteps(steps)
+	if len(got) != 1 || got[0].LeftStick != services.StickUpRight {
+		t.Fatalf("compacted stick step = %#v, want the stick step", got)
+	}
+}
+
+func TestCloneMacroPreservesStickDirections(t *testing.T) {
+	macro := services.Macro{Steps: []services.MacroStep{{
+		Duration:   20 * time.Millisecond,
+		LeftStick:  services.StickUpLeft,
+		RightStick: services.StickDownRight,
+	}}}
+	clone := cloneMacro(macro)
+	if clone.Steps[0].LeftStick != services.StickUpLeft ||
+		clone.Steps[0].RightStick != services.StickDownRight {
+		t.Fatalf("cloned directions = %v / %v", clone.Steps[0].LeftStick, clone.Steps[0].RightStick)
 	}
 }
 
 func TestNormalizeMacroDurationsRepairsLegacyBigEndian(t *testing.T) {
 	snapshot := Snapshot{Macros: map[int]services.Macro{0: {
 		Steps: []services.MacroStep{
-			{Duration: 5120 * time.Millisecond, Pause: 10240 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
-			{Duration: 5120 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},
+			{Duration: 5120 * time.Millisecond, Pause: 10240 * time.Millisecond, Buttons: []services.Button{services.ButtonA}},
+			{Duration: 5120 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.Button{services.ButtonB}},
 		},
 	}}}
 	normalizeMacroPauses(&snapshot)
@@ -44,7 +68,7 @@ func TestNormalizeMacroDurationsRepairsLegacyBigEndian(t *testing.T) {
 func TestValidMacroEnforcesGoLinkerLimits(t *testing.T) {
 	valid := services.Macro{
 		Steps: []services.MacroStep{
-			{Duration: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
+			{Duration: 20 * time.Millisecond, Buttons: []services.Button{services.ButtonA}},
 			{Duration: 25 * time.Millisecond},
 		},
 	}

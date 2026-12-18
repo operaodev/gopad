@@ -263,14 +263,14 @@ func defaultControllerCapabilities() services.ControllerCapabilities {
 		Joystick3D:    true,
 		TriggerLeft:   true,
 		TriggerRight:  true,
-		Buttons:       []services.KeyCode{0x01, 0x02, 0x03, 0x04, 0x05},
+		Buttons:       []services.Button{services.ButtonA, services.ButtonB, services.ButtonX, services.ButtonY, services.ButtonL1},
 		ChangeKey:     true,
 		MotorCount:    4,
 		MacroSlots:    6,
 		MacroNames:    []string{"M1", "M2", "M3", "M4", "M5", "M6"},
 		LightZones:    1,
 		Turbo:         true,
-		TurboKeys:     []services.KeyCode{0x01, 0x02},
+		TurboKeys:     []services.Button{services.ButtonA, services.ButtonB},
 		Gyroscope:     true,
 	}
 }
@@ -280,43 +280,58 @@ func defaultFirmwareStatus() services.FirmwareStatus {
 }
 
 func defaultControllerConfig() *services.ControllerConfig {
-	physical := []services.KeyCode{
-		services.KeyA, services.KeyB, services.KeyX, services.KeyY,
-		services.KeyLB, services.KeyRB, services.KeyLT, services.KeyRT,
-		services.KeySelect, services.KeyStart, services.KeyL3, services.KeyR3,
-		services.KeyDpadUp, services.KeyDpadDown, services.KeyDpadLeft, services.KeyDpadRight,
+	physical := []services.Button{
+		services.ButtonA, services.ButtonB, services.ButtonX, services.ButtonY,
+		services.ButtonL1, services.ButtonR1, services.ButtonL2, services.ButtonR2,
+		services.ButtonMinus, services.ButtonPlus, services.ButtonL3, services.ButtonR3,
+		services.ButtonUp, services.ButtonDown, services.ButtonLeft, services.ButtonRight,
 	}
-	pairs := make([]services.ButtonMapping, len(physical))
+	entries := make([]services.ButtonMappingEntry, len(physical))
 	for i, key := range physical {
-		pairs[i] = services.ButtonMapping{Input: key, Output: key}
+		entries[i] = services.ButtonMappingEntry{Input: key, Output: key}
 	}
-	motors := services.MotorConfig{Left: 180, Right: 180, LeftShock: 120, RightShock: 120}
-	_ = motors.SetShutdownAfter(5 * time.Minute)
-	layout := configui.DefaultMacroLayout()
+	motors := services.Vibration{
+		Motors: []services.Motor{
+			{Percent: 180.0 / 255.0},
+			{Percent: 180.0 / 255.0},
+			{Percent: 120.0 / 255.0},
+			{Percent: 120.0 / 255.0},
+		},
+		ShutdownAfter: 5 * time.Minute,
+	}
 	macro := services.Macro{
-		Slot:   0,
-		Loop:   100 * time.Millisecond,
-		Layout: append(services.MacroLayout(nil), layout...),
+		Loop:   true,
+		Repeat: 100 * time.Millisecond,
 		Steps: []services.MacroStep{
-			{Duration: 20 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.KeyCode{services.KeyA}},
-			{Duration: 50 * time.Millisecond, Pause: 30 * time.Millisecond, Buttons: []services.KeyCode{services.KeyB}},
+			{Duration: 20 * time.Millisecond, Pause: 20 * time.Millisecond, Buttons: []services.Button{services.ButtonA}},
+			{Duration: 50 * time.Millisecond, Pause: 30 * time.Millisecond, Buttons: []services.Button{services.ButtonB}},
 		},
 	}
 	return &services.ControllerConfig{
-		Buttons: &services.ButtonMappings{Pairs: pairs, Physical: physical},
-		Sticks: &services.StickSettings{
-			Left:  services.StickSideSettings{Center: 15, Range: 15, Curve: services.AnalogCurve{85, 85, 170, 170}},
-			Right: services.StickSideSettings{Center: 15, Range: 15, Curve: services.AnalogCurve{85, 85, 170, 170}},
+		Buttons: &services.ButtonMapping{Entries: entries},
+		Sticks: &services.Joysticks{
+			Left:  services.JoystickSide{Center: 15, Range: 15, Curve: services.AnalogCurve{85, 85, 170, 170}},
+			Right: services.JoystickSide{Center: 15, Range: 15, Curve: services.AnalogCurve{85, 85, 170, 170}},
 		},
-		Triggers: &services.TriggerSettings{
-			Left:  services.TriggerSideSettings{Center: 1, Range: 1, Curve: services.AnalogCurve{142, 142, 220, 157}},
-			Right: services.TriggerSideSettings{Center: 1, Range: 1, Curve: services.AnalogCurve{142, 142, 220, 157}},
+		Triggers: &services.Triggers{
+			Left:  services.TriggerSide{Center: 1, Range: 1, Curve: services.AnalogCurve{142, 142, 220, 157}},
+			Right: services.TriggerSide{Center: 1, Range: 1, Curve: services.AnalogCurve{142, 142, 220, 157}},
 		},
-		Motors:      &motors,
-		Turbo:       &services.TurboSettings{Speed: 80, GlobalKeys: [2]services.KeyCode{services.KeyStart, services.KeySelect}, Supported: []services.KeyCode{services.KeyA, services.KeyB, services.KeyX, services.KeyLB}, Keys: []services.TurboKey{{Key: services.KeyA, Mode: services.TurboManual}, {Key: services.KeyB, Mode: services.TurboAutomatic}}},
-		Lights:      []services.Light{{Zone: 1, R: 52, G: 120, B: 255, Brightness: 200, Speed: 12}, {Zone: 2, R: 255, G: 54, B: 54, Brightness: 120}},
-		Macros:      []services.Macro{macro},
-		MacroLayout: layout,
+		Vibration: &motors,
+		Turbo: &services.TurboMapping{
+			Speed: services.TurboSpeedQuick,
+			Entries: []services.TurboMappingEntry{
+				{Button: services.ButtonA, Mode: services.TurboModeManual},
+				{Button: services.ButtonB, Mode: services.TurboModeAuto},
+				{Button: services.ButtonX, Mode: services.TurboModeOff},
+				{Button: services.ButtonL1, Mode: services.TurboModeOff},
+			},
+		},
+		Lights: []services.Lighting{
+			{Color: services.RGB{R: 52, G: 120, B: 255}, Brightness: 200, Speed: 12},
+			{Color: services.RGB{R: 255, G: 54, B: 54}, Brightness: 120},
+		},
+		Macros: []services.MacroSlot{{Button: services.ButtonA, Macro: macro}},
 	}
 }
 
@@ -377,7 +392,7 @@ func TestDevicesPanelOpensAtStartup(t *testing.T) {
 	app.WaitFor("id:connection-screen", time.Second)
 	app.Find("id:devices-trigger")
 	app.WaitFor("text:KeyLinker Pad", time.Second)
-	if title := app.Find("id:connection-title").Text; title != "Connection" {
+	if title := app.Find("id:connection-page").Props.Label; title != "Connection" {
 		t.Fatalf("connection title = %q, want Connection", title)
 	}
 }
@@ -398,7 +413,7 @@ func TestDevicesPanelClosesAndReopens(t *testing.T) {
 func TestMainSectionsHideBackButton(t *testing.T) {
 	app := startApp(t, connectedFakeService(), "en")
 	app.WaitFor("id:connection-screen", time.Second)
-	if app.Exists("id:connection-back") {
+	if app.Exists("label:Back") {
 		t.Fatal("Connection is a main section and shows a back button")
 	}
 
@@ -406,31 +421,73 @@ func TestMainSectionsHideBackButton(t *testing.T) {
 	app.WaitFor("id:connected", time.Second)
 	app.Press("id:gamepad-trigger")
 	app.WaitFor("id:gamepad-options", time.Second)
-	if app.Exists("id:gamepad-back") {
+	if app.Exists("label:Back") {
 		t.Fatal("Gamepad is a main section and shows a back button")
 	}
 	app.Press("id:gamepad-information")
 	app.WaitFor("id:gamepad-information-screen", time.Second)
-	app.Find("id:gamepad-information-back")
+	app.Find("label:Back")
 	app.Press("id:gamepad-info-characteristics")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
-	app.Find("id:gamepad-info-back")
+	app.Find("label:Back")
 
 	app.Press("id:settings-trigger")
 	app.WaitFor("id:settings-screen", time.Second)
-	if app.Exists("id:settings-back") {
+	if app.Exists("label:Back") {
 		t.Fatal("Settings is a main section and shows a back button")
 	}
 	app.Press("id:settings-language")
 	app.WaitFor("id:language-screen", time.Second)
-	app.Find("id:language-back")
+	app.Find("label:Back")
 
 	// Account is disabled for the first release.
 	// app.Press("id:account-trigger")
 	// app.WaitFor("id:account-screen", time.Second)
-	// if app.Exists("id:account-back") {
+	// if app.Exists("label:Back") {
 	// 	t.Fatal("Account is a main section and shows a back button")
 	// }
+}
+
+func TestNavHeaderBackButtonPopsPage(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+
+	app.Press("id:gamepad-information")
+	app.WaitFor("id:gamepad-information-screen", time.Second)
+	app.Press("label:Back")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.WaitForGone("id:gamepad-information-screen", time.Second)
+	if got := app.Find("id:gamepad-page").Props.Label; got != "Gamepad" {
+		t.Fatalf("page title after header back = %q, want Gamepad", got)
+	}
+
+	app.Press("id:gamepad-configure")
+	app.WaitFor("id:controller-config-screen", time.Second)
+	app.Press("label:Back")
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.WaitForGone("id:controller-config-screen", time.Second)
+	if width := app.Find("id:sidebar").Bounds().Size.Width; width < 100 {
+		t.Fatalf("main sidebar width = %.0f after header back, want it expanded", width)
+	}
+}
+
+func TestConfigurationOptionSwitchReplacesPage(t *testing.T) {
+	app := startApp(t, connectedFakeService(), "en")
+	openGamepadScreen(t, app)
+
+	app.Press("id:gamepad-configure")
+	app.WaitFor("id:controller-config-screen", time.Second)
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Press("id:config-turbo-trigger")
+	app.WaitFor("id:config-turbo-editor", time.Second)
+
+	app.Back()
+	app.WaitFor("id:gamepad-options", time.Second)
+	app.WaitForGone("id:controller-config-screen", time.Second)
+	if got := app.Find("id:gamepad-page").Props.Label; got != "Gamepad" {
+		t.Fatalf("page title after configuration back = %q, want Gamepad", got)
+	}
 }
 
 func TestGamepadSectionShowsNoController(t *testing.T) {
@@ -550,7 +607,7 @@ func TestGamepadInformationSavesBrandModelAndOpensManual(t *testing.T) {
 		t.Fatalf("opened URLs = %v, want %q", app.OpenedURLs, wantURL)
 	}
 
-	app.Press("id:gamepad-information-back")
+	app.Back()
 	app.WaitFor("id:gamepad-options", time.Second)
 	app.Press("id:gamepad-information")
 	app.WaitFor("id:gamepad-information-screen", time.Second)
@@ -567,7 +624,7 @@ func TestGamepadInformationSavesBrandModelAndOpensManual(t *testing.T) {
 	app.Type("id:gamepad-info-model", "G6 Pro")
 	app.Press("id:gamepad-info-save")
 	app.WaitFor("id:gamepad-info-edit", time.Second)
-	app.Press("id:gamepad-information-back")
+	app.Back()
 	app.WaitFor("id:gamepad-options", time.Second)
 	app.Press("id:gamepad-information")
 	app.WaitFor("id:gamepad-information-screen", time.Second)
@@ -584,7 +641,7 @@ func TestGamepadInformationOpensCharacteristics(t *testing.T) {
 	app.WaitFor("id:gamepad-information-screen", time.Second)
 	app.Press("id:gamepad-info-characteristics")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
-	app.Press("id:gamepad-info-back")
+	app.Back()
 	app.WaitFor("id:gamepad-information-screen", time.Second)
 }
 
@@ -598,7 +655,7 @@ func TestGamepadInformationKeepsDraftAfterCharacteristics(t *testing.T) {
 	app.Type("id:gamepad-info-model", "G6")
 	app.Press("id:gamepad-info-characteristics")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
-	app.Press("id:gamepad-info-back")
+	app.Back()
 	app.WaitFor("id:gamepad-information-screen", time.Second)
 
 	if got := app.Find("id:gamepad-info-brand").Text; got != "Machenike" {
@@ -668,12 +725,12 @@ func TestConfigureControllerChangesSidebar(t *testing.T) {
 		{"config-joysticks-trigger", "Joysticks"},
 	} {
 		app.Press("id:" + option.trigger)
-		if got := app.Find("id:controller-config-title").Text; got != option.title {
+		if got := app.Find("id:configure-page").Props.Label; got != option.title {
 			t.Fatalf("configuration title = %q, want %q", got, option.title)
 		}
 	}
 
-	app.Press("id:controller-config-back")
+	app.Back()
 	app.WaitFor("id:gamepad-screen", time.Second)
 	app.WaitForGone("id:controller-config-screen", time.Second)
 	if !app.Exists("id:main-sidebar") {
@@ -782,10 +839,10 @@ func TestButtonRemapSavesOnlyButtons(t *testing.T) {
 	if len(applied) != 1 {
 		t.Fatalf("applied configs = %d, want 1", len(applied))
 	}
-	if applied[0].Buttons == nil || applied[0].Buttons.Pairs[0].Output != services.KeyB {
+	if applied[0].Buttons == nil || applied[0].Buttons.Entries[0].Output != services.ButtonB {
 		t.Fatalf("saved output = %#v, want B", applied[0].Buttons)
 	}
-	if applied[0].Sticks != nil || applied[0].Motors != nil || applied[0].Macros != nil {
+	if applied[0].Sticks != nil || applied[0].Vibration != nil || applied[0].Macros != nil {
 		t.Fatal("button save wrote unrelated sections")
 	}
 }
@@ -815,7 +872,7 @@ func TestButtonRemapCapturesControllerPress(t *testing.T) {
 	if len(applied) != 1 || applied[0].Buttons == nil {
 		t.Fatalf("applied configs = %#v, want one button save", applied)
 	}
-	if got := applied[0].Buttons.Pairs[0].Output; got != services.KeyX {
+	if got := applied[0].Buttons.Entries[0].Output; got != services.ButtonX {
 		t.Fatalf("captured output = %v, want X", got)
 	}
 }
@@ -881,19 +938,19 @@ func TestConfigurationSectionsSaveOnlyTheirSection(t *testing.T) {
 	if len(applied) != 5 {
 		t.Fatalf("applied configs = %d, want 5", len(applied))
 	}
-	if applied[0].Sticks == nil || !applied[0].Sticks.Swap {
-		t.Fatalf("stick save = %#v, want swap", applied[0].Sticks)
+	if applied[0].Sticks == nil || !applied[0].Sticks.Exchange {
+		t.Fatalf("stick save = %#v, want exchange", applied[0].Sticks)
 	}
-	if applied[1].Triggers == nil || !applied[1].Triggers.Swap {
-		t.Fatalf("trigger save = %#v, want swap", applied[1].Triggers)
+	if applied[1].Triggers == nil || !applied[1].Triggers.Exchange {
+		t.Fatalf("trigger save = %#v, want exchange", applied[1].Triggers)
 	}
-	if applied[2].Motors == nil {
+	if applied[2].Vibration == nil {
 		t.Fatal("vibration save did not include motors")
 	}
-	if applied[3].Turbo == nil || configui.TurboMode(applied[3].Turbo.Keys, services.KeyA) != services.TurboAutomatic {
+	if applied[3].Turbo == nil || configui.TurboMode(applied[3].Turbo.Entries, services.ButtonA) != services.TurboModeAuto {
 		t.Fatalf("turbo save = %#v, want automatic A", applied[3].Turbo)
 	}
-	if len(applied[4].Lights) != 2 || applied[4].Lights[0].G != 210 {
+	if len(applied[4].Lights) != 2 || applied[4].Lights[0].Color.G != 210 {
 		t.Fatalf("light save = %#v, want the green preset", applied[4].Lights)
 	}
 	for i, cfg := range applied {
@@ -907,7 +964,7 @@ func TestConfigurationSectionsSaveOnlyTheirSection(t *testing.T) {
 		if cfg.Triggers != nil {
 			sections++
 		}
-		if cfg.Motors != nil {
+		if cfg.Vibration != nil {
 			sections++
 		}
 		if cfg.Turbo != nil {
@@ -948,11 +1005,11 @@ func TestTurboEditorUsesIconsWithoutGlobalKeys(t *testing.T) {
 	if len(applied) != 1 || applied[0].Turbo == nil {
 		t.Fatalf("applied configs = %#v, want one turbo save", applied)
 	}
-	if got := configui.TurboMode(applied[0].Turbo.Keys, services.KeyA); got != services.TurboAutomatic {
+	if got := configui.TurboMode(applied[0].Turbo.Entries, services.ButtonA); got != services.TurboModeAuto {
 		t.Fatalf("turbo A mode = %v, want automatic", got)
 	}
-	if got := applied[0].Turbo.GlobalKeys; got != [2]services.KeyCode{services.KeyStart, services.KeySelect} {
-		t.Fatalf("turbo global keys = %v, want them preserved", got)
+	if got := applied[0].Turbo.Speed; got != services.TurboSpeedQuick {
+		t.Fatalf("turbo speed = %v, want %v", got, services.TurboSpeedQuick)
 	}
 }
 
@@ -996,8 +1053,8 @@ func TestLightColorAreaChangesRGB(t *testing.T) {
 		t.Fatalf("applied configs = %#v, want one lighting save", applied)
 	}
 	light := applied[0].Lights[0]
-	if light.R == 52 && light.G == 120 && light.B == 255 {
-		t.Fatalf("color area press left the color unchanged: %d, %d, %d", light.R, light.G, light.B)
+	if light.Color.R == 52 && light.Color.G == 120 && light.Color.B == 255 {
+		t.Fatalf("color area press left the color unchanged: %d, %d, %d", light.Color.R, light.Color.G, light.Color.B)
 	}
 }
 
@@ -1019,8 +1076,8 @@ func TestLightColorAreaDragChangesRGB(t *testing.T) {
 		t.Fatalf("applied configs = %#v, want one lighting save", applied)
 	}
 	light := applied[0].Lights[0]
-	if light.R == 52 && light.G == 120 && light.B == 255 {
-		t.Fatalf("color area drag left the color unchanged: %d, %d, %d", light.R, light.G, light.B)
+	if light.Color.R == 52 && light.Color.G == 120 && light.Color.B == 255 {
+		t.Fatalf("color area drag left the color unchanged: %d, %d, %d", light.Color.R, light.Color.G, light.Color.B)
 	}
 }
 
@@ -1042,8 +1099,8 @@ func TestLightHueChangesRGB(t *testing.T) {
 		t.Fatalf("applied configs = %#v, want one lighting save", applied)
 	}
 	light := applied[0].Lights[0]
-	if light.R == 52 && light.G == 120 && light.B == 255 {
-		t.Fatalf("hue drag left the color unchanged: %d, %d, %d", light.R, light.G, light.B)
+	if light.Color.R == 52 && light.Color.G == 120 && light.Color.B == 255 {
+		t.Fatalf("hue drag left the color unchanged: %d, %d, %d", light.Color.R, light.Color.G, light.Color.B)
 	}
 }
 
@@ -1065,6 +1122,31 @@ func TestStickTrackingShowsLivePosition(t *testing.T) {
 		t.Fatalf("left stick coordinates = %q, want X +0.75 and Y -0.50", value)
 	}
 	app.Find("id:config-stick-left-tracker")
+}
+
+func TestButtonSectionShowsLivePress(t *testing.T) {
+	app := startAppWith(t, connectedFakeService(), "en",
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Gamepads: true}),
+		nsgotest.ManualFrames(),
+	)
+	app.ConnectGamepad(0, "KeyLinker Pad")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-buttons-trigger")
+	app.WaitFor("id:config-buttons-editor", time.Second)
+	app.Advance(16 * time.Millisecond)
+
+	if app.Find("id:config-source-key-0").Props.Pressed {
+		t.Fatal("the A row shows a press before the controller sends one")
+	}
+
+	app.SetGamepadButton(0, gamepad.ButtonSouth, 1)
+	app.Advance(16 * time.Millisecond)
+	app.Advance(16 * time.Millisecond)
+
+	if !app.Find("id:config-source-key-0").Props.Pressed {
+		t.Fatal("the A row did not follow the live controller press")
+	}
 }
 
 func TestControllerPreviewUsesXboxFamily(t *testing.T) {
@@ -1135,7 +1217,7 @@ func TestControllerPreviewResumesAfterLeavingGamepadSection(t *testing.T) {
 
 	app.Press("id:gamepad-information")
 	app.WaitFor("id:gamepad-information-screen", time.Second)
-	app.Press("id:gamepad-information-back")
+	app.Back()
 	app.WaitFor("id:controller-preview", time.Second)
 
 	app.SetGamepadButton(0, gamepad.ButtonSouth, 1)
@@ -1248,30 +1330,30 @@ func TestCurvePresetSelectionUpdatesCurve(t *testing.T) {
 	if len(applied) != 1 || applied[0].Sticks == nil {
 		t.Fatalf("applied config = %#v, want sticks", applied)
 	}
-	want, _ := services.AnalogCurvePresetSmooth.Preset()
+	want, _ := configui.AnalogCurvePresetSmooth.Preset()
 	if got := applied[0].Sticks.Left.Curve; got != want {
 		t.Fatalf("left curve = %v, want %v", got, want)
 	}
 }
 
 func TestCurvePresetRoundTrip(t *testing.T) {
-	want := map[services.AnalogCurvePreset]services.AnalogCurve{
-		services.AnalogCurvePresetDefault: {85, 85, 170, 170},
-		services.AnalogCurvePresetQuick:   {35, 35, 136, 204},
-		services.AnalogCurvePresetSlow:    {35, 35, 219, 145},
-		services.AnalogCurvePresetSmooth:  {142, 142, 220, 157},
-		services.AnalogCurvePresetFine:    {67, 67, 72, 106},
+	want := map[configui.AnalogCurvePreset]services.AnalogCurve{
+		configui.AnalogCurvePresetDefault: {85, 85, 170, 170},
+		configui.AnalogCurvePresetQuick:   {35, 35, 136, 204},
+		configui.AnalogCurvePresetSlow:    {35, 35, 219, 145},
+		configui.AnalogCurvePresetSmooth:  {142, 142, 220, 157},
+		configui.AnalogCurvePresetFine:    {67, 67, 72, 106},
 	}
 	for preset, expected := range want {
 		values, ok := preset.Preset()
 		if !ok || values != expected {
 			t.Fatalf("preset %d = %v, %v; want %v, true", preset, values, ok, expected)
 		}
-		if got := values.PresetOf(); got != preset {
+		if got := configui.AnalogCurvePresetOf(values); got != preset {
 			t.Fatalf("curve %v reads as preset %d, want %d", values, got, preset)
 		}
 	}
-	if _, ok := services.AnalogCurvePresetCustom.Preset(); ok {
+	if _, ok := configui.AnalogCurvePresetCustom.Preset(); ok {
 		t.Fatal("custom must not have fixed values")
 	}
 }
@@ -1303,18 +1385,18 @@ func TestRightStickAdjustmentsStayOnTheRight(t *testing.T) {
 	}
 	sticks := applied[0].Sticks
 	defaultCurve := services.AnalogCurve{85, 85, 170, 170}
-	if sticks.Left.Center != 15 || sticks.Left.Range != 15 || sticks.Left.Curve != defaultCurve || sticks.Left.InvertX {
+	if sticks.Left.Center != 15 || sticks.Left.Range != 15 || sticks.Left.Curve != defaultCurve || sticks.Left.ReverseX {
 		t.Fatalf("left stick changed with the right: %#v", sticks.Left)
 	}
-	quick, _ := services.AnalogCurvePresetQuick.Preset()
+	quick, _ := configui.AnalogCurvePresetQuick.Preset()
 	if sticks.Right.Center <= 15 {
 		t.Fatalf("right center = %d, want it dragged above 15", sticks.Right.Center)
 	}
 	if sticks.Right.Curve != quick {
 		t.Fatalf("right curve = %v, want %v", sticks.Right.Curve, quick)
 	}
-	if !sticks.Right.InvertX {
-		t.Fatal("right invert X = false, want true")
+	if !sticks.Right.ReverseX {
+		t.Fatal("right reverse X = false, want true")
 	}
 }
 
@@ -1425,11 +1507,11 @@ func TestConfigurationSliderDragContinues(t *testing.T) {
 	app.WaitFor("text:Saved", time.Second)
 
 	applied := service.appliedConfigs()
-	if len(applied) != 1 || applied[0].Motors == nil {
+	if len(applied) != 1 || applied[0].Vibration == nil || len(applied[0].Vibration.Motors) == 0 {
 		t.Fatalf("applied config = %#v, want motors", applied)
 	}
-	if applied[0].Motors.Left <= 200 {
-		t.Fatalf("dragged vibration = %d, want a value from the whole drag above 200", applied[0].Motors.Left)
+	if applied[0].Vibration.Motors[0].Percent <= 200.0/255.0 {
+		t.Fatalf("dragged vibration = %f, want a value from the whole drag above 200/255", applied[0].Vibration.Motors[0].Percent)
 	}
 }
 
@@ -1459,18 +1541,182 @@ func TestMacroEditorAddsStepAndSaves(t *testing.T) {
 	if len(applied) != 1 || len(applied[0].Macros) != 1 {
 		t.Fatalf("applied macros = %#v, want one macro", applied)
 	}
-	macro := applied[0].Macros[0]
-	if macro.Slot != 0 || len(macro.Steps) != 3 {
-		t.Fatalf("saved macro = slot %d, %d steps; want slot 0, 3 steps", macro.Slot, len(macro.Steps))
+	slot := applied[0].Macros[0]
+	if slot.Button != services.ButtonA || len(slot.Macro.Steps) != 3 {
+		t.Fatalf("saved macro = %q, %d steps; want A, 3 steps", slot.Button, len(slot.Macro.Steps))
 	}
-	if macro.Steps[2].Duration != 25*time.Millisecond {
-		t.Fatalf("new step duration = %s, want 25ms", macro.Steps[2].Duration)
+	if slot.Macro.Steps[2].Duration != 25*time.Millisecond {
+		t.Fatalf("new step duration = %s, want 25ms", slot.Macro.Steps[2].Duration)
 	}
-	if macro.Steps[2].Pause != 20*time.Millisecond {
-		t.Fatalf("new step pause = %s, want its 20ms release", macro.Steps[2].Pause)
+	if slot.Macro.Steps[2].Pause != 20*time.Millisecond {
+		t.Fatalf("new step pause = %s, want its 20ms release", slot.Macro.Steps[2].Pause)
 	}
-	if macro.Loop != 0 {
-		t.Fatalf("saved macro loop = %s, want one-shot", macro.Loop)
+	if slot.Macro.Loop || slot.Macro.Repeat != 0 {
+		t.Fatalf("saved macro loop = %v / %s, want one-shot", slot.Macro.Loop, slot.Macro.Repeat)
+	}
+}
+
+func TestMacroStepAcceptsStickAndDPadDirections(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-step-0")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+	app.Press("id:config-macro-step-0-left-stick-up-right")
+	app.Press("id:config-macro-step-0-dpad-down-right")
+	app.Press("id:config-macro-step-done")
+	app.WaitForGone("id:config-macro-step-dialog", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v, want one macro", applied)
+	}
+	step := applied[0].Macros[0].Macro.Steps[0]
+	if step.LeftStick != services.StickUpRight {
+		t.Fatalf("left stick = %v, want up-right", step.LeftStick)
+	}
+	if !containsMacroKey(step.Buttons, services.ButtonDown) ||
+		!containsMacroKey(step.Buttons, services.ButtonRight) {
+		t.Fatalf("d-pad buttons = %#v, want down and right", step.Buttons)
+	}
+}
+
+func containsMacroKey(keys []services.Button, key services.Button) bool {
+	for _, candidate := range keys {
+		if candidate == key {
+			return true
+		}
+	}
+	return false
+}
+
+func TestMacroStepClosesOnCloseAndBackdrop(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-step-0")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+	app.Press("id:config-macro-step-0-close")
+	app.WaitForGone("id:config-macro-step-dialog", time.Second)
+
+	app.Press("id:config-macro-step-0")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+	app.Press("id:config-macro-step-backdrop")
+	app.WaitForGone("id:config-macro-step-dialog", time.Second)
+}
+
+func TestMacroDeleteStepAsksForConfirmation(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-step-0")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+
+	app.Press("id:config-macro-step-0-delete")
+	app.WaitFor("id:config-macro-delete-dialog", time.Second)
+	app.Press("id:config-macro-delete-backdrop")
+	app.WaitForGone("id:config-macro-delete-dialog", time.Second)
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+
+	app.Press("id:config-macro-step-0-delete")
+	app.WaitFor("id:config-macro-delete-dialog", time.Second)
+	app.Press("id:config-macro-delete-confirm")
+	app.WaitForGone("id:config-macro-delete-dialog", time.Second)
+	app.Press("id:config-macro-step-done")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v, want one macro", applied)
+	}
+	if got := len(applied[0].Macros[0].Macro.Steps); got != 1 {
+		t.Fatalf("saved steps = %d, want 1 after deleting one", got)
+	}
+}
+
+func TestMacroStepRowDeleteAsksForConfirmation(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-step-0-row-delete")
+	app.WaitFor("id:config-macro-delete-dialog", time.Second)
+	app.Press("id:config-macro-delete-confirm")
+	app.WaitForGone("id:config-macro-delete-dialog", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v, want one macro", applied)
+	}
+	if got := len(applied[0].Macros[0].Macro.Steps); got != 1 {
+		t.Fatalf("saved steps = %d, want 1 after row delete", got)
+	}
+}
+
+func TestMacroPauseStepperStopsAtZero(t *testing.T) {
+	service := connectedFakeService()
+	config := defaultControllerConfig()
+	config.Macros[0].Macro.Steps[0] = services.MacroStep{Duration: 20 * time.Millisecond}
+	service.protocolConfig = config
+
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-step-0")
+	app.WaitFor("id:config-macro-step-dialog", time.Second)
+
+	if app.Enabled("id:config-macro-step-0-down") {
+		t.Fatal("hold minus is enabled at its 20 ms minimum")
+	}
+	if app.Enabled("id:config-macro-step-0-pause-down") {
+		t.Fatal("pause minus is enabled at its 0 ms minimum")
+	}
+	if !app.Enabled("id:config-macro-step-0-pause-up") {
+		t.Fatal("pause plus is disabled at 0 ms")
+	}
+
+	app.Press("id:config-macro-step-0-pause-up")
+	if !app.Enabled("id:config-macro-step-0-pause-down") {
+		t.Fatal("pause minus stayed disabled after raising the pause")
+	}
+	app.Press("id:config-macro-step-0-pause-down")
+	if app.Enabled("id:config-macro-step-0-pause-down") {
+		t.Fatal("pause minus is enabled at 0 ms after lowering it")
+	}
+
+	app.Press("id:config-macro-step-0-key-1")
+	app.Press("id:config-macro-step-done")
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v, want one macro", applied)
+	}
+	if got := applied[0].Macros[0].Macro.Steps[0].Pause; got != 0 {
+		t.Fatalf("saved pause = %s, want 0", got)
 	}
 }
 
@@ -1506,8 +1752,35 @@ func TestMacroSaveFiltersTrailingEmptySteps(t *testing.T) {
 	if len(applied) != 1 || len(applied[0].Macros) != 1 {
 		t.Fatalf("applied macros = %#v", applied)
 	}
-	if got := len(applied[0].Macros[0].Steps); got != 2 {
+	if got := len(applied[0].Macros[0].Macro.Steps); got != 2 {
 		t.Fatalf("saved steps = %d, want the two button frames", got)
+	}
+}
+
+func TestMacroClearResetsSteps(t *testing.T) {
+	service := connectedFakeService()
+	app := startApp(t, service, "en")
+	openControllerConfiguration(t, app)
+	app.WaitFor("id:config-sticks-editor", time.Second)
+
+	app.Press("id:config-macros-trigger")
+	app.WaitFor("id:config-macros-editor", time.Second)
+	app.Press("id:config-macro-add-step")
+	app.WaitFor("id:config-macro-step-2", time.Second)
+	app.Press("id:config-macro-step-done")
+	app.Press("id:config-macro-clear")
+	app.WaitForGone("id:config-macro-step-2", time.Second)
+	app.WaitFor("text:Unsaved changes", time.Second)
+	app.Press("id:config-save")
+	app.WaitFor("text:Saved", time.Second)
+
+	applied := service.appliedConfigs()
+	if len(applied) != 1 || len(applied[0].Macros) != 1 {
+		t.Fatalf("applied macros = %#v, want one macro", applied)
+	}
+	macro := applied[0].Macros[0].Macro
+	if len(macro.Steps) != 1 || len(macro.Steps[0].Buttons) != 0 {
+		t.Fatalf("cleared macro steps = %#v, want one empty step", macro.Steps)
 	}
 }
 
@@ -1521,7 +1794,7 @@ func TestSettingsButtonOpensScreen(t *testing.T) {
 	app.Press("id:settings-trigger")
 	app.WaitFor("id:settings-screen", time.Second)
 	app.WaitForGone("id:devices-panel", time.Second)
-	if title := app.Find("id:settings-title").Text; title != "Settings" {
+	if title := app.Find("id:settings-page").Props.Label; title != "Settings" {
 		t.Fatalf("settings title = %q, want Settings", title)
 	}
 	app.Find("id:settings-language")
@@ -1543,12 +1816,17 @@ func TestLanguageSwitchUpdatesApp(t *testing.T) {
 	app.Press("id:settings-language")
 	app.WaitFor("id:language-screen", time.Second)
 	app.Press("id:language-es")
-	app.WaitFor("id:language-title", time.Second)
-	if title := app.Find("id:language-title").Text; title != "Idioma" {
+	app.WaitUntil(time.Second, func() bool {
+		return app.Find("id:language-page").Props.Label == "Idioma"
+	})
+	if title := app.Find("id:language-page").Props.Label; title != "Idioma" {
 		t.Fatalf("language title = %q, want Idioma", title)
 	}
 	app.Press("id:language-system")
-	if title := app.Find("id:language-title").Text; title != "Language" {
+	app.WaitUntil(time.Second, func() bool {
+		return app.Find("id:language-page").Props.Label == "Language"
+	})
+	if title := app.Find("id:language-page").Props.Label; title != "Language" {
 		t.Fatalf("language title = %q after system, want Language", title)
 	}
 }
@@ -1733,7 +2011,7 @@ func TestDevicesPanelConnectsSupportedDevice(t *testing.T) {
 	app.Press("label:Connect to KeyLinker Pad")
 	app.WaitFor("id:connected", time.Second)
 	app.Find("id:connected-gamepad")
-	if title := app.Find("id:connection-title").Text; title != "Connection" {
+	if title := app.Find("id:connection-page").Props.Label; title != "Connection" {
 		t.Fatalf("connection title = %q, want Connection", title)
 	}
 
@@ -1888,7 +2166,7 @@ func TestScreenshots(t *testing.T) {
 	app.Press("id:theme-light")
 	app.Screenshot("en/theme-light")
 	app.Press("id:theme-dark")
-	app.Press("id:theme-back")
+	app.Back()
 	app.WaitFor("id:settings-screen", time.Second)
 
 	app.Press("id:settings-language")
@@ -1896,13 +2174,15 @@ func TestScreenshots(t *testing.T) {
 	app.Screenshot("en/language")
 
 	app.Press("id:language-es")
-	app.WaitFor("id:language-title", time.Second)
-	if title := app.Find("id:language-title").Text; title != "Idioma" {
+	app.WaitUntil(time.Second, func() bool {
+		return app.Find("id:language-page").Props.Label == "Idioma"
+	})
+	if title := app.Find("id:language-page").Props.Label; title != "Idioma" {
 		t.Fatalf("language title = %q after switching language, want Idioma", title)
 	}
 	app.Screenshot("es/language")
 
-	app.Press("id:language-back")
+	app.Back()
 	app.WaitFor("id:settings-screen", time.Second)
 	app.Screenshot("es/settings")
 
@@ -1954,15 +2234,15 @@ func TestScreenshotGamepadConnected(t *testing.T) {
 	app.Press("id:gamepad-info-characteristics")
 	app.WaitFor("id:gamepad-capabilities", time.Second)
 	app.Screenshot("en/gamepad-info")
-	app.Press("id:gamepad-info-back")
+	app.Back()
 	app.WaitFor("id:gamepad-information-screen", time.Second)
-	app.Press("id:gamepad-information-back")
+	app.Back()
 	app.WaitFor("id:gamepad-options", time.Second)
 
 	app.Press("id:gamepad-configure")
 	app.WaitFor("id:controller-config-screen", time.Second)
 	app.Screenshot("en/gamepad-configuration")
-	app.Press("id:controller-config-back")
+	app.Back()
 	app.WaitFor("id:gamepad-options", time.Second)
 
 	app.Resize(700, 760)
@@ -2032,6 +2312,11 @@ func TestScreenshotConfigurationEditors(t *testing.T) {
 	app.Press("id:config-macro-step-0")
 	app.WaitFor("id:config-macro-step-dialog", time.Second)
 	app.Screenshot("en/config-macros-step")
+	app.Press("id:config-macro-step-0-delete")
+	app.WaitFor("id:config-macro-delete-dialog", time.Second)
+	app.Screenshot("en/config-macros-delete")
+	app.Press("id:config-macro-delete-cancel")
+	app.WaitForGone("id:config-macro-delete-dialog", time.Second)
 	app.Press("id:config-macro-step-done")
 	app.WaitForGone("id:config-macro-step-dialog", time.Second)
 

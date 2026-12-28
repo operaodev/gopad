@@ -2,22 +2,29 @@ connectionSection: Connection
 gamepadSection: Gamepad
 gamepadSubtitle: Check your controller status and connection.
 gamepadOptionsTitle: Available options
-gamepadConfigure: Configure controller
-gamepadConfigureDetail: Buttons, sticks, triggers and more.
-gamepadViewInfo: View characteristics
-gamepadViewInfoDetail: Protocol, firmware and controller features.
+gamepadSectionConfiguration: Configuration
+gamepadSectionSpecial: Special functions
+gamepadSectionDevice: Device
+gamepadButtonMapping: Button mapping
+gamepadButtonMappingDetail: Sticks, triggers and buttons.
+gamepadSticksDetail: Analog dead zones, range and response curves.
+gamepadTriggersDetail: Trigger dead zones, range and response curves.
+gamepadButtonsDetail: Remap physical buttons and capture controller presses.
+gamepadLightsDetail: Colors, brightness and lighting effects.
+gamepadVibrationDetail: Motor intensity and auto-off timer.
+gamepadTurboDetail: Turbo assignments and timing.
+gamepadMacrosDetail: Record button sequences on macro slots.
 gamepadDisconnect: Disconnect controller
 gamepadDisconnectDetail: Close the current connection.
 gamepadInformation: Information
 gamepadInformationDetail: Brand, model and controller manual.
 gamepadInformationTitle: Information
-gamepadInformationSubtitle: Set the brand and model to find the controller manual.
+gamepadInformationSubtitle: Controller details, supported features and manual.
 gamepadInformationHeader: Controller details
 gamepadBrand: Brand
 gamepadBrandPlaceholder: e.g. Machenike
 gamepadModel: Model
 gamepadModelPlaceholder: e.g. G6
-gamepadBluetoothAddress: Bluetooth address
 gamepadViewManual: View manual
 gamepadViewManualDetail: Search for the controller manual on manuals.plus.
 gamepadEdit: Edit
@@ -25,8 +32,6 @@ gamepadSave: Save
 gamepadInformationMissingFields: Fill in the brand and model to open the manual.
 gamepadInformationSaveFailed: Could not save the controller information.
 gamepadInformationLoadFailed: Could not load the controller information.
-gamepadInfoTitle: Characteristics
-gamepadInfoSubtitle: Controller information and supported features.
 gamepadInfoHeader: Controller information
 controllerPreviewTitle: Controller preview
 controllerPreviewXbox: Xbox layout
@@ -39,8 +44,9 @@ controllerPreviewRightTrigger: Right trigger
 controllerPreviewLeftStick: Left stick
 controllerPreviewRightStick: Right stick
 controllerConfigurationSubtitle: Adjust your controller to suit your play style.
+controllerConfigurationButtonMapping: Button mapping
 controllerConfigurationVibration: Vibration
-controllerConfigurationTurbo: Turbo
+controllerConfigurationTurbo: Turbo mode
 configLoading: Reading controller configuration…
 configUnavailable: Could not read the controller configuration.
 configRetry: Retry
@@ -120,15 +126,24 @@ configBreathing: Breathing
 configApplyAll: Apply to all zones
 configMacroSlot: "Macro {name}"
 configMacroStep: "Step {number}"
-configMacroAddStep: Add step
-configMacroClear: Clear macro
+configMacroAddStep: Add
+configMacroClear: Clear
+configMacroClearTitle: Clear macro?
+configMacroClearMessage: This slot will be reset to its default button macro. The other slots keep their steps.
 configMacroDuplicate: Duplicate
 configMacroDelete: Delete
 configMacroDeleteStepTitle: Delete step?
 configMacroDeleteStepMessage: This step will be removed from the macro. The rest of the steps keep their order.
 configMacroDone: Done
+configMacroAddAnother: Add another step
+configMacroRepeat: Repeat macro
+configMacroRepeatInterval: Repeat interval
 configMacroSteps: Steps
 configMacroEmpty: No steps yet.
+configMacroPreview: Preview
+configMacroScrollLeft: Scroll preview left
+configMacroScrollRight: Scroll preview right
+configMacroNoActions: No actions
 configMacroEditStep: Edit macro step
 configMacroPause: Pause
 configMacroHold: Hold
@@ -178,6 +193,8 @@ yourDevice: Your device
 yourDeviceSubtitle: Manage your connected controller.
 searchingDevices: Searching for devices
 devicesPanelSubtitle: Find and connect a compatible gamepad.
+connectionHintTitle: Connection from GoPad
+connectionHintBody: Connect and disconnect the controller only from GoPad, not from system Bluetooth or other apps.
 close: Close
 bluetoothOff: Bluetooth off
 settingsButton: Settings
@@ -194,18 +211,6 @@ themeTitle: Theme
 themeBody: Choose between the light and dark appearance.
 themeDark: Dark
 themeLight: Light
-accountButton: Account
-accountTitle: Account
-accountSubtitle: Sign in, connect your controller and join the game.
-accountEmail: Email
-accountEmailPlaceholder: gophergamer@golang.com
-accountPassword: Password
-accountPasswordPlaceholder: gokiller321
-accountSignIn: Sign in
-accountCreate: Create account
-accountConfirmPassword: Confirm password
-accountConfirmPasswordPlaceholder: Repeat your password
-accountBackToSignIn: Back to sign in
 compatible: Compatible
 notCompatible: Not compatible
 connectingBody: The connection is in progress.
@@ -215,7 +220,7 @@ findController: Find controller
 manageController: Configure
 readyToConfigure: Connected and ready to configure.
 settingsTitle: Controller settings
-settingsBody: Calibration, button mapping and profiles are coming in the next version.
+settingsBody: Calibration and button mapping are coming in the next version.
 comingSoon: Coming soon
 nearbyDevices: Nearby devices
 searching: Searching for devices…
@@ -231,7 +236,13 @@ connectTo: Connect to {name}
 rejectedTitle: Connection rejected
 rejectedDetail: "{name} is not compatible with GoPad."
 connectFailedTitle: Could not connect
+connectFailedDetail: The controller did not respond correctly. Make sure it is on and nearby, then try again.
+bluetoothAlreadyConnectedDetail: Disconnect the controller from the system Bluetooth settings and try again.
+bluetoothBusyDetail: Bluetooth is busy with a previous connection. Turn Bluetooth off and on, then try again.
 scanFailedTitle: Bluetooth unavailable
 bluetoothOffDetail: Turn on Bluetooth and try again.
 connectedDetail: "{name} is ready."
 disconnect: Disconnect
+stopScan: Stop
+navSettings: Settings
+navGuide: Guide

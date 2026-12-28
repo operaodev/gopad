@@ -2,22 +2,29 @@ connectionSection: Conexión
 gamepadSection: Mando
 gamepadSubtitle: Revisa el estado y la conexión de tu mando.
 gamepadOptionsTitle: Opciones disponibles
-gamepadConfigure: Configurar mando
-gamepadConfigureDetail: Botones, joysticks, gatillos y más.
-gamepadViewInfo: Ver características
-gamepadViewInfoDetail: Protocolo, firmware y características del mando.
+gamepadSectionConfiguration: Configuración
+gamepadSectionSpecial: Funciones especiales
+gamepadSectionDevice: Dispositivo
+gamepadButtonMapping: Mapeo de botones
+gamepadButtonMappingDetail: Joysticks, gatillos y botones.
+gamepadSticksDetail: Zonas muertas, rango y curvas de respuesta del joystick.
+gamepadTriggersDetail: Zonas muertas, rango y curvas de respuesta del gatillo.
+gamepadButtonsDetail: Remapea botones físicos y captura pulsaciones del mando.
+gamepadLightsDetail: Colores, brillo y efectos de iluminación.
+gamepadVibrationDetail: Intensidad de los motores y apagado automático.
+gamepadTurboDetail: Asignaciones y tiempo del turbo.
+gamepadMacrosDetail: Graba secuencias de botones en las ranuras de macros.
 gamepadDisconnect: Desconectar mando
 gamepadDisconnectDetail: Cerrar la conexión actual.
 gamepadInformation: Información
 gamepadInformationDetail: Marca, modelo y manual del mando.
 gamepadInformationTitle: Información
-gamepadInformationSubtitle: Define la marca y el modelo para buscar el manual del mando.
+gamepadInformationSubtitle: Datos del mando, funciones compatibles y manual.
 gamepadInformationHeader: Datos del mando
 gamepadBrand: Marca
 gamepadBrandPlaceholder: p. ej. Machenike
 gamepadModel: Modelo
 gamepadModelPlaceholder: p. ej. G6
-gamepadBluetoothAddress: Dirección Bluetooth
 gamepadViewManual: Ver manual
 gamepadViewManualDetail: Busca el manual del mando en manuals.plus.
 gamepadEdit: Editar
@@ -25,8 +32,6 @@ gamepadSave: Guardar
 gamepadInformationMissingFields: Completa la marca y el modelo para abrir el manual.
 gamepadInformationSaveFailed: No se pudo guardar la información del mando.
 gamepadInformationLoadFailed: No se pudo cargar la información del mando.
-gamepadInfoTitle: Características
-gamepadInfoSubtitle: Información del mando y funciones compatibles.
 gamepadInfoHeader: Información del mando
 controllerPreviewTitle: Vista del mando
 controllerPreviewXbox: Diseño Xbox
@@ -39,8 +44,9 @@ controllerPreviewRightTrigger: Gatillo derecho
 controllerPreviewLeftStick: Joystick izquierdo
 controllerPreviewRightStick: Joystick derecho
 controllerConfigurationSubtitle: Ajusta el mando a tu forma de jugar.
+controllerConfigurationButtonMapping: Mapeo de botones
 controllerConfigurationVibration: Vibración
-controllerConfigurationTurbo: Turbo
+controllerConfigurationTurbo: Modo turbo
 configLoading: Leyendo la configuración del mando…
 configUnavailable: No se pudo leer la configuración del mando.
 configRetry: Reintentar
@@ -120,15 +126,24 @@ configBreathing: Respiración
 configApplyAll: Aplicar a todas las zonas
 configMacroSlot: "Macro {name}"
 configMacroStep: "Paso {number}"
-configMacroAddStep: Añadir paso
-configMacroClear: Limpiar macro
+configMacroAddStep: Añadir
+configMacroClear: Limpiar
+configMacroClearTitle: ¿Limpiar macro?
+configMacroClearMessage: Esta ranura volverá a la macro predeterminada de su botón. Las demás ranuras mantienen sus pasos.
 configMacroDuplicate: Duplicar
 configMacroDelete: Eliminar
 configMacroDeleteStepTitle: ¿Eliminar paso?
 configMacroDeleteStepMessage: Este paso se eliminará de la macro. El resto de pasos mantiene su orden.
 configMacroDone: Listo
+configMacroAddAnother: Añadir otro paso
+configMacroRepeat: Repetir macro
+configMacroRepeatInterval: Intervalo de repetición
 configMacroSteps: Pasos
 configMacroEmpty: Aún no hay pasos.
+configMacroPreview: Vista previa
+configMacroScrollLeft: Desplazar vista previa a la izquierda
+configMacroScrollRight: Desplazar vista previa a la derecha
+configMacroNoActions: Sin acciones
 configMacroEditStep: Editar paso de macro
 configMacroPause: Pausa
 configMacroHold: Mantener
@@ -178,6 +193,8 @@ yourDevice: Tu dispositivo
 yourDeviceSubtitle: Gestiona el mando conectado.
 searchingDevices: Buscando dispositivos
 devicesPanelSubtitle: Busca y conecta un mando compatible.
+connectionHintTitle: Conexión desde GoPad
+connectionHintBody: Conecta y desconecta el mando solo desde GoPad, no desde Bluetooth del sistema ni otras apps.
 close: Cerrar
 bluetoothOff: Bluetooth desactivado
 settingsButton: Configuración
@@ -194,18 +211,6 @@ themeTitle: Tema
 themeBody: Elige entre la apariencia clara y oscura.
 themeDark: Oscuro
 themeLight: Claro
-accountButton: Cuenta
-accountTitle: Cuenta
-accountSubtitle: Inicia sesión, conecta tu mando y entra en la partida.
-accountEmail: Correo electrónico
-accountEmailPlaceholder: gophergamer@golang.com
-accountPassword: Contraseña
-accountPasswordPlaceholder: gokiller321
-accountSignIn: Iniciar sesión
-accountCreate: Crear cuenta
-accountConfirmPassword: Confirmar contraseña
-accountConfirmPasswordPlaceholder: Repite tu contraseña
-accountBackToSignIn: Volver a iniciar sesión
 compatible: Compatible
 notCompatible: No compatible
 connectingBody: La conexión está en curso.
@@ -215,7 +220,7 @@ findController: Buscar mando
 manageController: Configurar
 readyToConfigure: Conectado y listo para configurar.
 settingsTitle: Configuración del mando
-settingsBody: La calibración, el mapeo de botones y los perfiles llegarán en la próxima versión.
+settingsBody: La calibración y el mapeo de botones llegarán en la próxima versión.
 comingSoon: Próximamente
 nearbyDevices: Dispositivos cercanos
 searching: Buscando dispositivos…
@@ -231,7 +236,13 @@ connectTo: Conectar a {name}
 rejectedTitle: Conexión rechazada
 rejectedDetail: "{name} no es compatible con GoPad."
 connectFailedTitle: No se pudo conectar
+connectFailedDetail: El controlador no respondió correctamente. Asegúrate de que esté encendido y cerca, e inténtalo de nuevo.
+bluetoothAlreadyConnectedDetail: Desconecta el mando desde la configuración de Bluetooth del sistema e inténtalo de nuevo.
+bluetoothBusyDetail: El Bluetooth está ocupado con una conexión anterior. Desactiva y vuelve a activar el Bluetooth e inténtalo de nuevo.
 scanFailedTitle: Bluetooth no disponible
 bluetoothOffDetail: Activa el Bluetooth e inténtalo de nuevo.
 connectedDetail: "{name} está listo."
 disconnect: Desconectar
+stopScan: Detener
+navSettings: Ajustes
+navGuide: Guía

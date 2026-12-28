@@ -103,10 +103,18 @@ const (
 	textGamepadSection
 	textGamepadSubtitle
 	textGamepadOptionsTitle
-	textGamepadConfigure
-	textGamepadConfigureDetail
-	textGamepadViewInfo
-	textGamepadViewInfoDetail
+	textGamepadSectionConfiguration
+	textGamepadSectionSpecial
+	textGamepadSectionDevice
+	textGamepadButtonMapping
+	textGamepadButtonMappingDetail
+	textGamepadSticksDetail
+	textGamepadTriggersDetail
+	textGamepadButtonsDetail
+	textGamepadLightsDetail
+	textGamepadVibrationDetail
+	textGamepadTurboDetail
+	textGamepadMacrosDetail
 	textGamepadDisconnect
 	textGamepadDisconnectDetail
 	textGamepadInformation
@@ -118,7 +126,6 @@ const (
 	textGamepadBrandPlaceholder
 	textGamepadModel
 	textGamepadModelPlaceholder
-	textGamepadBluetoothAddress
 	textGamepadViewManual
 	textGamepadViewManualDetail
 	textGamepadEdit
@@ -126,8 +133,6 @@ const (
 	textGamepadInformationMissingFields
 	textGamepadInformationSaveFailed
 	textGamepadInformationLoadFailed
-	textGamepadInfoTitle
-	textGamepadInfoSubtitle
 	textGamepadInfoHeader
 	textControllerPreviewTitle
 	textControllerPreviewXbox
@@ -140,6 +145,7 @@ const (
 	textControllerPreviewLeftStick
 	textControllerPreviewRightStick
 	textControllerConfigurationSubtitle
+	textControllerConfigurationButtonMapping
 	textControllerConfigurationVibration
 	textControllerConfigurationTurbo
 	textConfigLoading
@@ -217,13 +223,22 @@ const (
 	textConfigApplyAll
 	textConfigMacroAddStep
 	textConfigMacroClear
+	textConfigMacroClearTitle
+	textConfigMacroClearMessage
 	textConfigMacroDuplicate
 	textConfigMacroDelete
 	textConfigMacroDeleteStepTitle
 	textConfigMacroDeleteStepMessage
 	textConfigMacroDone
+	textConfigMacroAddAnother
+	textConfigMacroRepeat
+	textConfigMacroRepeatInterval
 	textConfigMacroSteps
 	textConfigMacroEmpty
+	textConfigMacroPreview
+	textConfigMacroScrollLeft
+	textConfigMacroScrollRight
+	textConfigMacroNoActions
 	textConfigMacroEditStep
 	textConfigMacroPause
 	textConfigMacroHold
@@ -271,6 +286,8 @@ const (
 	textYourDeviceSubtitle
 	textSearchingDevices
 	textDevicesPanelSubtitle
+	textConnectionHintTitle
+	textConnectionHintBody
 	textClose
 	textBluetoothOff
 	textSettingsButton
@@ -287,18 +304,6 @@ const (
 	textThemeBody
 	textThemeDark
 	textThemeLight
-	textAccountButton
-	textAccountTitle
-	textAccountSubtitle
-	textAccountEmail
-	textAccountEmailPlaceholder
-	textAccountPassword
-	textAccountPasswordPlaceholder
-	textAccountSignIn
-	textAccountCreate
-	textAccountConfirmPassword
-	textAccountConfirmPasswordPlaceholder
-	textAccountBackToSignIn
 	textCompatible
 	textNotCompatible
 	textConnectingBody
@@ -321,9 +326,15 @@ const (
 	textCanceling
 	textRejectedTitle
 	textConnectFailedTitle
+	textConnectFailedDetail
+	textBluetoothAlreadyConnectedDetail
+	textBluetoothBusyDetail
 	textScanFailedTitle
 	textBluetoothOffDetail
 	textDisconnect
+	textStopScan
+	textNavSettings
+	textNavGuide
 	numTexts
 )
 
@@ -334,10 +345,18 @@ var keyOfText = [numTexts]string{
 	"gamepadSection",
 	"gamepadSubtitle",
 	"gamepadOptionsTitle",
-	"gamepadConfigure",
-	"gamepadConfigureDetail",
-	"gamepadViewInfo",
-	"gamepadViewInfoDetail",
+	"gamepadSectionConfiguration",
+	"gamepadSectionSpecial",
+	"gamepadSectionDevice",
+	"gamepadButtonMapping",
+	"gamepadButtonMappingDetail",
+	"gamepadSticksDetail",
+	"gamepadTriggersDetail",
+	"gamepadButtonsDetail",
+	"gamepadLightsDetail",
+	"gamepadVibrationDetail",
+	"gamepadTurboDetail",
+	"gamepadMacrosDetail",
 	"gamepadDisconnect",
 	"gamepadDisconnectDetail",
 	"gamepadInformation",
@@ -349,7 +368,6 @@ var keyOfText = [numTexts]string{
 	"gamepadBrandPlaceholder",
 	"gamepadModel",
 	"gamepadModelPlaceholder",
-	"gamepadBluetoothAddress",
 	"gamepadViewManual",
 	"gamepadViewManualDetail",
 	"gamepadEdit",
@@ -357,8 +375,6 @@ var keyOfText = [numTexts]string{
 	"gamepadInformationMissingFields",
 	"gamepadInformationSaveFailed",
 	"gamepadInformationLoadFailed",
-	"gamepadInfoTitle",
-	"gamepadInfoSubtitle",
 	"gamepadInfoHeader",
 	"controllerPreviewTitle",
 	"controllerPreviewXbox",
@@ -371,6 +387,7 @@ var keyOfText = [numTexts]string{
 	"controllerPreviewLeftStick",
 	"controllerPreviewRightStick",
 	"controllerConfigurationSubtitle",
+	"controllerConfigurationButtonMapping",
 	"controllerConfigurationVibration",
 	"controllerConfigurationTurbo",
 	"configLoading",
@@ -448,13 +465,22 @@ var keyOfText = [numTexts]string{
 	"configApplyAll",
 	"configMacroAddStep",
 	"configMacroClear",
+	"configMacroClearTitle",
+	"configMacroClearMessage",
 	"configMacroDuplicate",
 	"configMacroDelete",
 	"configMacroDeleteStepTitle",
 	"configMacroDeleteStepMessage",
 	"configMacroDone",
+	"configMacroAddAnother",
+	"configMacroRepeat",
+	"configMacroRepeatInterval",
 	"configMacroSteps",
 	"configMacroEmpty",
+	"configMacroPreview",
+	"configMacroScrollLeft",
+	"configMacroScrollRight",
+	"configMacroNoActions",
 	"configMacroEditStep",
 	"configMacroPause",
 	"configMacroHold",
@@ -502,6 +528,8 @@ var keyOfText = [numTexts]string{
 	"yourDeviceSubtitle",
 	"searchingDevices",
 	"devicesPanelSubtitle",
+	"connectionHintTitle",
+	"connectionHintBody",
 	"close",
 	"bluetoothOff",
 	"settingsButton",
@@ -518,18 +546,6 @@ var keyOfText = [numTexts]string{
 	"themeBody",
 	"themeDark",
 	"themeLight",
-	"accountButton",
-	"accountTitle",
-	"accountSubtitle",
-	"accountEmail",
-	"accountEmailPlaceholder",
-	"accountPassword",
-	"accountPasswordPlaceholder",
-	"accountSignIn",
-	"accountCreate",
-	"accountConfirmPassword",
-	"accountConfirmPasswordPlaceholder",
-	"accountBackToSignIn",
 	"compatible",
 	"notCompatible",
 	"connectingBody",
@@ -552,50 +568,496 @@ var keyOfText = [numTexts]string{
 	"canceling",
 	"rejectedTitle",
 	"connectFailedTitle",
+	"connectFailedDetail",
+	"bluetoothAlreadyConnectedDetail",
+	"bluetoothBusyDetail",
 	"scanFailedTitle",
 	"bluetoothOffDetail",
 	"disconnect",
+	"stopScan",
+	"navSettings",
+	"navGuide",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ConnectionGamepadCheck your controller status and connection.Available optionsConfigure controllerButtons, sticks, triggers and more.View characteristicsProtocol, firmware and controller features.Disconnect controllerClose the current connection.InformationBrand, model and controller manual.InformationSet the brand and model to find the controller manual.Controller detailsBrande.g. MachenikeModele.g. G6Bluetooth addressView manualSearch for the controller manual on manuals.plus.EditSaveFill in the brand and model to open the manual.Could not save the controller information.Could not load the controller information.CharacteristicsController information and supported features.Controller informationController previewXbox layoutNintendo layoutGyroscopeWaiting for controller inputNo buttons pressedLeft triggerRight triggerLeft stickRight stickAdjust your controller to suit your play style.VibrationTurboReading controller configuration…Could not read the controller configuration.RetrySaveResetSaving…SavedUnsaved changesCheck the values in this section.RawAdvancedLive stick positionMove the stick to see its live position.Press the trigger to see its live position.CenterRangeCurveDefaultQuickSlowSmoothFineCustomInvert XInvert YSwap sticksSwap triggersLeftRightShockLeft ShockRight ShockIntensityVibrate allAuto-offNeverSelect a buttonChoose a physical button on the controller to change its output.Choose a button to see and change the output it sends.Choose from listPick the output this button sends.Press a button insteadCancelCurrent outputMatch physicalGamepadSpecialOffManualAutomaticTap a button to cycle between Off, Manual and Automatic.ComboTimingBehaviorTimerSpeedGlobal keysColorSaturation and brightnessHueWhiteRedOrangeYellowGreenCyanBluePurplePinkOffBrightnessBreathingApply to all zonesAdd stepClear macroDuplicateDeleteDelete step?This step will be removed from the macro. The rest of the steps keep their order.DoneStepsNo steps yet.Edit macro stepPauseHoldEach step releases its buttons and directions after the hold, then waits for its pause.DurationButtonsDirectionsD-padLeft stickRight stickNeutralUpUp-rightRightDown-rightDownDown-leftLeftUp-leftProtocolVIDPIDModelFirmwareUpdatedLatest publishedChecking…JoysticksTriggersButtonsMotorsMacrosLightsTurboGyroscopeEQNFCremapReading controller…Could not read the controller.YesNoDevicesYour deviceManage your connected controller.Searching for devicesFind and connect a compatible gamepad.CloseBluetooth offSettingsCollapse sidebarExpand sidebarSettingsManage your app preferences.BackAvailable settingsLanguageChoose the language GoPad uses.SystemThemeChoose between the light and dark appearance.DarkLightAccountAccountSign in, connect your controller and join the game.Emailgophergamer@golang.comPasswordgokiller321Sign inCreate accountConfirm passwordRepeat your passwordBack to sign inCompatibleNot compatibleThe connection is in progress.No controller connectedConnect a gamepad to start configuring it.Find controllerConfigureConnected and ready to configure.Controller settingsCalibration, button mapping and profiles are coming in the next version.Coming soonNearby devicesSearching for devices…Scan againNo devices foundTurn on your controller and make sure Bluetooth is enabled.ConnectConnecting…Cancel connectionCanceling…Connection rejectedCould not connectBluetooth unavailableTurn on Bluetooth and try again.Disconnect",
-	[]uint16{
-		10, 7, 44, 17, 20, 35, 20, 43, 21, 29, 11, 35, 11, 54, 18, 5,
-		14, 5, 7, 17, 11, 49, 4, 4, 47, 42, 42, 15, 46, 22, 18, 11,
-		15, 9, 28, 18, 12, 13, 10, 11, 47, 9, 5, 35, 44, 5, 4, 5,
-		9, 5, 15, 33, 3, 8, 19, 40, 43, 6, 5, 5, 7, 5, 4, 6,
-		4, 6, 8, 8, 11, 13, 4, 5, 5, 10, 11, 9, 11, 8, 5, 15,
-		64, 54, 16, 34, 22, 6, 14, 14, 7, 7, 3, 6, 9, 56, 5, 6,
-		8, 5, 5, 11, 5, 25, 3, 5, 3, 6, 6, 5, 4, 4, 6, 4,
-		3, 10, 9, 18, 8, 11, 9, 6, 12, 81, 4, 5, 13, 15, 5, 4,
-		87, 8, 7, 10, 5, 10, 11, 7, 2, 8, 5, 10, 4, 9, 4, 7,
-		8, 3, 3, 5, 8, 7, 16, 11, 9, 8, 7, 6, 6, 6, 5, 9,
-		2, 3, 5, 21, 30, 3, 2, 7, 11, 33, 21, 38, 5, 13, 8, 16,
-		14, 8, 28, 4, 18, 8, 31, 6, 5, 45, 4, 5, 7, 7, 51, 5,
-		22, 8, 11, 7, 14, 16, 20, 15, 10, 14, 30, 23, 42, 15, 9, 33,
-		19, 72, 11, 14, 24, 10, 16, 59, 7, 13, 17, 12, 19, 17, 21, 32,
-		10,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Connection
+Gamepad
+Check your controller status and connection.
+Available options
+Configuration
+Special functions
+Device
+Button mapping
+Sticks, triggers and buttons.
+Analog dead zones, range and response curves.
+Trigger dead zones, range and response curves.
+Remap physical buttons and capture controller presses.
+Colors, brightness and lighting effects.
+Motor intensity and auto-off timer.
+Turbo assignments and timing.
+Record button sequences on macro slots.
+Disconnect controller
+Close the current connection.
+Information
+Brand, model and controller manual.
+Information
+Controller details, supported features and manual.
+Controller details
+Brand
+e.g. Machenike
+Model
+e.g. G6
+View manual
+Search for the controller manual on manuals.plus.
+Edit
+Save
+Fill in the brand and model to open the manual.
+Could not save the controller information.
+Could not load the controller information.
+Controller information
+Controller preview
+Xbox layout
+Nintendo layout
+Gyroscope
+Waiting for controller input
+No buttons pressed
+Left trigger
+Right trigger
+Left stick
+Right stick
+Adjust your controller to suit your play style.
+Button mapping
+Vibration
+Turbo mode
+Reading controller configuration…
+Could not read the controller configuration.
+Retry
+Save
+Reset
+Saving…
+Saved
+Unsaved changes
+Check the values in this section.
+Raw
+Advanced
+Live stick position
+Move the stick to see its live position.
+Press the trigger to see its live position.
+Center
+Range
+Curve
+Default
+Quick
+Slow
+Smooth
+Fine
+Custom
+Invert X
+Invert Y
+Swap sticks
+Swap triggers
+Left
+Right
+Shock
+Left Shock
+Right Shock
+Intensity
+Vibrate all
+Auto-off
+Never
+Select a button
+Choose a physical button on the controller to change its output.
+Choose a button to see and change the output it sends.
+Choose from list
+Pick the output this button sends.
+Press a button instead
+Cancel
+Current output
+Match physical
+Gamepad
+Special
+Off
+Manual
+Automatic
+Tap a button to cycle between Off, Manual and Automatic.
+Combo
+Timing
+Behavior
+Timer
+Speed
+Global keys
+Color
+Saturation and brightness
+Hue
+White
+Red
+Orange
+Yellow
+Green
+Cyan
+Blue
+Purple
+Pink
+Off
+Brightness
+Breathing
+Apply to all zones
+Add
+Clear
+Clear macro?
+This slot will be reset to its default button macro. The other slots keep their steps.
+Duplicate
+Delete
+Delete step?
+This step will be removed from the macro. The rest of the steps keep their order.
+Done
+Add another step
+Repeat macro
+Repeat interval
+Steps
+No steps yet.
+Preview
+Scroll preview left
+Scroll preview right
+No actions
+Edit macro step
+Pause
+Hold
+Each step releases its buttons and directions after the hold, then waits for its pause.
+Duration
+Buttons
+Directions
+D-pad
+Left stick
+Right stick
+Neutral
+Up
+Up-right
+Right
+Down-right
+Down
+Down-left
+Left
+Up-left
+Protocol
+VID
+PID
+Model
+Firmware
+Updated
+Latest published
+Checking…
+Joysticks
+Triggers
+Buttons
+Motors
+Macros
+Lights
+Turbo
+Gyroscope
+EQ
+NFC
+remap
+Reading controller…
+Could not read the controller.
+Yes
+No
+Devices
+Your device
+Manage your connected controller.
+Searching for devices
+Find and connect a compatible gamepad.
+Connection from GoPad
+Connect and disconnect the controller only from GoPad, not from system Bluetooth or other apps.
+Close
+Bluetooth off
+Settings
+Collapse sidebar
+Expand sidebar
+Settings
+Manage your app preferences.
+Back
+Available settings
+Language
+Choose the language GoPad uses.
+System
+Theme
+Choose between the light and dark appearance.
+Dark
+Light
+Compatible
+Not compatible
+The connection is in progress.
+No controller connected
+Connect a gamepad to start configuring it.
+Find controller
+Configure
+Connected and ready to configure.
+Controller settings
+Calibration and button mapping are coming in the next version.
+Coming soon
+Nearby devices
+Searching for devices…
+Scan again
+No devices found
+Turn on your controller and make sure Bluetooth is enabled.
+Connect
+Connecting…
+Cancel connection
+Canceling…
+Connection rejected
+Could not connect
+The controller did not respond correctly. Make sure it is on and nearby, then try again.
+Disconnect the controller from the system Bluetooth settings and try again.
+Bluetooth is busy with a previous connection. Turn Bluetooth off and on, then try again.
+Bluetooth unavailable
+Turn on Bluetooth and try again.
+Disconnect
+Stop
+Settings
+Guide
+`)
 
-// textsEs are the messages without arguments in es.
-var textsEs = i18n.NewTexts("ConexiónMandoRevisa el estado y la conexión de tu mando.Opciones disponiblesConfigurar mandoBotones, joysticks, gatillos y más.Ver característicasProtocolo, firmware y características del mando.Desconectar mandoCerrar la conexión actual.InformaciónMarca, modelo y manual del mando.InformaciónDefine la marca y el modelo para buscar el manual del mando.Datos del mandoMarcap. ej. MachenikeModelop. ej. G6Dirección BluetoothVer manualBusca el manual del mando en manuals.plus.EditarGuardarCompleta la marca y el modelo para abrir el manual.No se pudo guardar la información del mando.No se pudo cargar la información del mando.CaracterísticasInformación del mando y funciones compatibles.Información del mandoVista del mandoDiseño XboxDiseño NintendoGiroscopioEsperando entrada del mandoSin botones pulsadosGatillo izquierdoGatillo derechoJoystick izquierdoJoystick derechoAjusta el mando a tu forma de jugar.VibraciónTurboLeyendo la configuración del mando…No se pudo leer la configuración del mando.ReintentarGuardarRestablecerGuardando…GuardadoCambios sin guardarRevisa los valores de esta sección.Valor rawAvanzadoPosición del joystick en vivoMueve el joystick para ver su posición en vivo.Presiona el gatillo para ver su posición en vivo.CentroRangoCurvaPredeterminadaRápidaLentaSuaveFinaPersonalizadaInvertir XInvertir YIntercambiar joysticksIntercambiar gatillosIzquierdoDerechoShockShock izquierdoShock derechoIntensidadVibrar todoApagado automáticoNuncaSelecciona un botónElige un botón físico del mando para cambiar su salida.Elige un botón para ver y cambiar la salida que envía.Elegir de la listaElige la salida que enviará este botón.Pulsar un botónCancelarSalida actualIgual al físicoMandoEspecialesDesactivadoManualAutomáticoPulsa un botón para alternar entre Desactivado, Manual y Automático.ComboTiempoComportamientoTemporizadorVelocidadBotones globalesColorSaturación y brilloTonoBlancoRojoNaranjaAmarilloVerdeCianAzulMoradoRosaApagadoBrilloRespiraciónAplicar a todas las zonasAñadir pasoLimpiar macroDuplicarEliminar¿Eliminar paso?Este paso se eliminará de la macro. El resto de pasos mantiene su orden.ListoPasosAún no hay pasos.Editar paso de macroPausaMantenerCada paso suelta sus botones y direcciones al terminar la pulsación y espera su pausa.DuraciónBotonesDireccionesCrucetaStick izquierdoStick derechoNeutroArribaArriba-derechaDerechaAbajo-derechaAbajoAbajo-izquierdaIzquierdaArriba-izquierdaProtocoloVIDPIDModeloFirmwareActualizadoÚltima publicadaConsultando…JoysticksGatillosBotonesMotoresMacrosLucesTurboGiroscopioEQNFCreasignarLeyendo mando…No se pudo leer el mando.SíNoDispositivosTu dispositivoGestiona el mando conectado.Buscando dispositivosBusca y conecta un mando compatible.CerrarBluetooth desactivadoConfiguraciónContraer barraExpandir barraConfiguraciónGestiona las preferencias de la app.VolverConfiguraciones disponiblesIdiomaElige el idioma que usa GoPad.SistemaTemaElige entre la apariencia clara y oscura.OscuroClaroCuentaCuentaInicia sesión, conecta tu mando y entra en la partida.Correo electrónicogophergamer@golang.comContraseñagokiller321Iniciar sesiónCrear cuentaConfirmar contraseñaRepite tu contraseñaVolver a iniciar sesiónCompatibleNo compatibleLa conexión está en curso.Ningún mando conectadoConecta un mando para empezar a configurarlo.Buscar mandoConfigurarConectado y listo para configurar.Configuración del mandoLa calibración, el mapeo de botones y los perfiles llegarán en la próxima versión.PróximamenteDispositivos cercanosBuscando dispositivos…Buscar de nuevoNo se encontraron dispositivosEnciende tu control y asegúrate de que el Bluetooth esté activado.ConectarConectando…Cancelar conexiónCancelando…Conexión rechazadaNo se pudo conectarBluetooth no disponibleActiva el Bluetooth e inténtalo de nuevo.Desconectar",
-	[]uint16{
-		9, 5, 44, 20, 16, 36, 20, 49, 17, 27, 12, 33, 12, 60, 15, 5,
-		16, 6, 9, 20, 10, 42, 6, 7, 51, 45, 44, 16, 47, 22, 15, 12,
-		16, 10, 27, 20, 17, 15, 18, 16, 36, 10, 5, 38, 44, 10, 7, 11,
-		12, 8, 19, 36, 9, 8, 30, 48, 50, 6, 5, 5, 14, 7, 5, 5,
-		4, 13, 10, 10, 22, 21, 9, 7, 5, 15, 13, 10, 11, 19, 5, 20,
-		57, 56, 18, 41, 16, 8, 13, 16, 5, 10, 11, 6, 11, 70, 5, 6,
-		14, 12, 9, 16, 5, 20, 4, 6, 4, 7, 8, 5, 4, 4, 6, 4,
-		7, 6, 12, 25, 12, 13, 8, 8, 16, 73, 5, 5, 18, 20, 5, 8,
-		87, 9, 7, 11, 7, 15, 13, 6, 6, 14, 7, 13, 5, 15, 9, 16,
-		9, 3, 3, 6, 8, 11, 17, 14, 9, 8, 7, 7, 6, 5, 5, 10,
-		2, 3, 9, 16, 25, 3, 2, 12, 14, 28, 21, 36, 6, 21, 14, 14,
-		14, 14, 36, 6, 27, 6, 30, 7, 4, 41, 6, 5, 6, 6, 55, 19,
-		22, 11, 11, 15, 12, 21, 21, 24, 10, 13, 28, 23, 45, 12, 10, 34,
-		24, 86, 13, 21, 24, 15, 30, 68, 8, 13, 18, 13, 19, 19, 23, 42,
-		11,
-	})
+// textsEs are the messages without arguments in es, one a line.
+var textsEs = i18n.NewTextLines(`
+Conexión
+Mando
+Revisa el estado y la conexión de tu mando.
+Opciones disponibles
+Configuración
+Funciones especiales
+Dispositivo
+Mapeo de botones
+Joysticks, gatillos y botones.
+Zonas muertas, rango y curvas de respuesta del joystick.
+Zonas muertas, rango y curvas de respuesta del gatillo.
+Remapea botones físicos y captura pulsaciones del mando.
+Colores, brillo y efectos de iluminación.
+Intensidad de los motores y apagado automático.
+Asignaciones y tiempo del turbo.
+Graba secuencias de botones en las ranuras de macros.
+Desconectar mando
+Cerrar la conexión actual.
+Información
+Marca, modelo y manual del mando.
+Información
+Datos del mando, funciones compatibles y manual.
+Datos del mando
+Marca
+p. ej. Machenike
+Modelo
+p. ej. G6
+Ver manual
+Busca el manual del mando en manuals.plus.
+Editar
+Guardar
+Completa la marca y el modelo para abrir el manual.
+No se pudo guardar la información del mando.
+No se pudo cargar la información del mando.
+Información del mando
+Vista del mando
+Diseño Xbox
+Diseño Nintendo
+Giroscopio
+Esperando entrada del mando
+Sin botones pulsados
+Gatillo izquierdo
+Gatillo derecho
+Joystick izquierdo
+Joystick derecho
+Ajusta el mando a tu forma de jugar.
+Mapeo de botones
+Vibración
+Modo turbo
+Leyendo la configuración del mando…
+No se pudo leer la configuración del mando.
+Reintentar
+Guardar
+Restablecer
+Guardando…
+Guardado
+Cambios sin guardar
+Revisa los valores de esta sección.
+Valor raw
+Avanzado
+Posición del joystick en vivo
+Mueve el joystick para ver su posición en vivo.
+Presiona el gatillo para ver su posición en vivo.
+Centro
+Rango
+Curva
+Predeterminada
+Rápida
+Lenta
+Suave
+Fina
+Personalizada
+Invertir X
+Invertir Y
+Intercambiar joysticks
+Intercambiar gatillos
+Izquierdo
+Derecho
+Shock
+Shock izquierdo
+Shock derecho
+Intensidad
+Vibrar todo
+Apagado automático
+Nunca
+Selecciona un botón
+Elige un botón físico del mando para cambiar su salida.
+Elige un botón para ver y cambiar la salida que envía.
+Elegir de la lista
+Elige la salida que enviará este botón.
+Pulsar un botón
+Cancelar
+Salida actual
+Igual al físico
+Mando
+Especiales
+Desactivado
+Manual
+Automático
+Pulsa un botón para alternar entre Desactivado, Manual y Automático.
+Combo
+Tiempo
+Comportamiento
+Temporizador
+Velocidad
+Botones globales
+Color
+Saturación y brillo
+Tono
+Blanco
+Rojo
+Naranja
+Amarillo
+Verde
+Cian
+Azul
+Morado
+Rosa
+Apagado
+Brillo
+Respiración
+Aplicar a todas las zonas
+Añadir
+Limpiar
+¿Limpiar macro?
+Esta ranura volverá a la macro predeterminada de su botón. Las demás ranuras mantienen sus pasos.
+Duplicar
+Eliminar
+¿Eliminar paso?
+Este paso se eliminará de la macro. El resto de pasos mantiene su orden.
+Listo
+Añadir otro paso
+Repetir macro
+Intervalo de repetición
+Pasos
+Aún no hay pasos.
+Vista previa
+Desplazar vista previa a la izquierda
+Desplazar vista previa a la derecha
+Sin acciones
+Editar paso de macro
+Pausa
+Mantener
+Cada paso suelta sus botones y direcciones al terminar la pulsación y espera su pausa.
+Duración
+Botones
+Direcciones
+Cruceta
+Stick izquierdo
+Stick derecho
+Neutro
+Arriba
+Arriba-derecha
+Derecha
+Abajo-derecha
+Abajo
+Abajo-izquierda
+Izquierda
+Arriba-izquierda
+Protocolo
+VID
+PID
+Modelo
+Firmware
+Actualizado
+Última publicada
+Consultando…
+Joysticks
+Gatillos
+Botones
+Motores
+Macros
+Luces
+Turbo
+Giroscopio
+EQ
+NFC
+reasignar
+Leyendo mando…
+No se pudo leer el mando.
+Sí
+No
+Dispositivos
+Tu dispositivo
+Gestiona el mando conectado.
+Buscando dispositivos
+Busca y conecta un mando compatible.
+Conexión desde GoPad
+Conecta y desconecta el mando solo desde GoPad, no desde Bluetooth del sistema ni otras apps.
+Cerrar
+Bluetooth desactivado
+Configuración
+Contraer barra
+Expandir barra
+Configuración
+Gestiona las preferencias de la app.
+Volver
+Configuraciones disponibles
+Idioma
+Elige el idioma que usa GoPad.
+Sistema
+Tema
+Elige entre la apariencia clara y oscura.
+Oscuro
+Claro
+Compatible
+No compatible
+La conexión está en curso.
+Ningún mando conectado
+Conecta un mando para empezar a configurarlo.
+Buscar mando
+Configurar
+Conectado y listo para configurar.
+Configuración del mando
+La calibración y el mapeo de botones llegarán en la próxima versión.
+Próximamente
+Dispositivos cercanos
+Buscando dispositivos…
+Buscar de nuevo
+No se encontraron dispositivos
+Enciende tu control y asegúrate de que el Bluetooth esté activado.
+Conectar
+Conectando…
+Cancelar conexión
+Cancelando…
+Conexión rechazada
+No se pudo conectar
+El controlador no respondió correctamente. Asegúrate de que esté encendido y cerca, e inténtalo de nuevo.
+Desconecta el mando desde la configuración de Bluetooth del sistema e inténtalo de nuevo.
+El Bluetooth está ocupado con una conexión anterior. Desactiva y vuelve a activar el Bluetooth e inténtalo de nuevo.
+Bluetooth no disponible
+Activa el Bluetooth e inténtalo de nuevo.
+Desconectar
+Detener
+Ajustes
+Guía
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
@@ -790,33 +1252,97 @@ func GamepadOptionsTitle(cx *core.Scope) string { return textFor(cx, textGamepad
 // GamepadOptionsTitle is the package's GamepadOptionsTitle in the language of msgs.
 func (msgs Messages) GamepadOptionsTitle() string { return msgs.text(textGamepadOptionsTitle) }
 
-// GamepadConfigure says "Configure controller"
+// GamepadSectionConfiguration says "Configuration"
 // in the language the app shows under cx.
-func GamepadConfigure(cx *core.Scope) string { return textFor(cx, textGamepadConfigure) }
+func GamepadSectionConfiguration(cx *core.Scope) string {
+	return textFor(cx, textGamepadSectionConfiguration)
+}
 
-// GamepadConfigure is the package's GamepadConfigure in the language of msgs.
-func (msgs Messages) GamepadConfigure() string { return msgs.text(textGamepadConfigure) }
+// GamepadSectionConfiguration is the package's GamepadSectionConfiguration in the language of msgs.
+func (msgs Messages) GamepadSectionConfiguration() string {
+	return msgs.text(textGamepadSectionConfiguration)
+}
 
-// GamepadConfigureDetail says "Buttons, sticks, triggers and more."
+// GamepadSectionSpecial says "Special functions"
 // in the language the app shows under cx.
-func GamepadConfigureDetail(cx *core.Scope) string { return textFor(cx, textGamepadConfigureDetail) }
+func GamepadSectionSpecial(cx *core.Scope) string { return textFor(cx, textGamepadSectionSpecial) }
 
-// GamepadConfigureDetail is the package's GamepadConfigureDetail in the language of msgs.
-func (msgs Messages) GamepadConfigureDetail() string { return msgs.text(textGamepadConfigureDetail) }
+// GamepadSectionSpecial is the package's GamepadSectionSpecial in the language of msgs.
+func (msgs Messages) GamepadSectionSpecial() string { return msgs.text(textGamepadSectionSpecial) }
 
-// GamepadViewInfo says "View characteristics"
+// GamepadSectionDevice says "Device"
 // in the language the app shows under cx.
-func GamepadViewInfo(cx *core.Scope) string { return textFor(cx, textGamepadViewInfo) }
+func GamepadSectionDevice(cx *core.Scope) string { return textFor(cx, textGamepadSectionDevice) }
 
-// GamepadViewInfo is the package's GamepadViewInfo in the language of msgs.
-func (msgs Messages) GamepadViewInfo() string { return msgs.text(textGamepadViewInfo) }
+// GamepadSectionDevice is the package's GamepadSectionDevice in the language of msgs.
+func (msgs Messages) GamepadSectionDevice() string { return msgs.text(textGamepadSectionDevice) }
 
-// GamepadViewInfoDetail says "Protocol, firmware and controller features."
+// GamepadButtonMapping says "Button mapping"
 // in the language the app shows under cx.
-func GamepadViewInfoDetail(cx *core.Scope) string { return textFor(cx, textGamepadViewInfoDetail) }
+func GamepadButtonMapping(cx *core.Scope) string { return textFor(cx, textGamepadButtonMapping) }
 
-// GamepadViewInfoDetail is the package's GamepadViewInfoDetail in the language of msgs.
-func (msgs Messages) GamepadViewInfoDetail() string { return msgs.text(textGamepadViewInfoDetail) }
+// GamepadButtonMapping is the package's GamepadButtonMapping in the language of msgs.
+func (msgs Messages) GamepadButtonMapping() string { return msgs.text(textGamepadButtonMapping) }
+
+// GamepadButtonMappingDetail says "Sticks, triggers and buttons."
+// in the language the app shows under cx.
+func GamepadButtonMappingDetail(cx *core.Scope) string {
+	return textFor(cx, textGamepadButtonMappingDetail)
+}
+
+// GamepadButtonMappingDetail is the package's GamepadButtonMappingDetail in the language of msgs.
+func (msgs Messages) GamepadButtonMappingDetail() string {
+	return msgs.text(textGamepadButtonMappingDetail)
+}
+
+// GamepadSticksDetail says "Analog dead zones, range and response curves."
+// in the language the app shows under cx.
+func GamepadSticksDetail(cx *core.Scope) string { return textFor(cx, textGamepadSticksDetail) }
+
+// GamepadSticksDetail is the package's GamepadSticksDetail in the language of msgs.
+func (msgs Messages) GamepadSticksDetail() string { return msgs.text(textGamepadSticksDetail) }
+
+// GamepadTriggersDetail says "Trigger dead zones, range and response curves."
+// in the language the app shows under cx.
+func GamepadTriggersDetail(cx *core.Scope) string { return textFor(cx, textGamepadTriggersDetail) }
+
+// GamepadTriggersDetail is the package's GamepadTriggersDetail in the language of msgs.
+func (msgs Messages) GamepadTriggersDetail() string { return msgs.text(textGamepadTriggersDetail) }
+
+// GamepadButtonsDetail says "Remap physical buttons and capture controller presses."
+// in the language the app shows under cx.
+func GamepadButtonsDetail(cx *core.Scope) string { return textFor(cx, textGamepadButtonsDetail) }
+
+// GamepadButtonsDetail is the package's GamepadButtonsDetail in the language of msgs.
+func (msgs Messages) GamepadButtonsDetail() string { return msgs.text(textGamepadButtonsDetail) }
+
+// GamepadLightsDetail says "Colors, brightness and lighting effects."
+// in the language the app shows under cx.
+func GamepadLightsDetail(cx *core.Scope) string { return textFor(cx, textGamepadLightsDetail) }
+
+// GamepadLightsDetail is the package's GamepadLightsDetail in the language of msgs.
+func (msgs Messages) GamepadLightsDetail() string { return msgs.text(textGamepadLightsDetail) }
+
+// GamepadVibrationDetail says "Motor intensity and auto-off timer."
+// in the language the app shows under cx.
+func GamepadVibrationDetail(cx *core.Scope) string { return textFor(cx, textGamepadVibrationDetail) }
+
+// GamepadVibrationDetail is the package's GamepadVibrationDetail in the language of msgs.
+func (msgs Messages) GamepadVibrationDetail() string { return msgs.text(textGamepadVibrationDetail) }
+
+// GamepadTurboDetail says "Turbo assignments and timing."
+// in the language the app shows under cx.
+func GamepadTurboDetail(cx *core.Scope) string { return textFor(cx, textGamepadTurboDetail) }
+
+// GamepadTurboDetail is the package's GamepadTurboDetail in the language of msgs.
+func (msgs Messages) GamepadTurboDetail() string { return msgs.text(textGamepadTurboDetail) }
+
+// GamepadMacrosDetail says "Record button sequences on macro slots."
+// in the language the app shows under cx.
+func GamepadMacrosDetail(cx *core.Scope) string { return textFor(cx, textGamepadMacrosDetail) }
+
+// GamepadMacrosDetail is the package's GamepadMacrosDetail in the language of msgs.
+func (msgs Messages) GamepadMacrosDetail() string { return msgs.text(textGamepadMacrosDetail) }
 
 // GamepadDisconnect says "Disconnect controller"
 // in the language the app shows under cx.
@@ -857,7 +1383,7 @@ func GamepadInformationTitle(cx *core.Scope) string { return textFor(cx, textGam
 // GamepadInformationTitle is the package's GamepadInformationTitle in the language of msgs.
 func (msgs Messages) GamepadInformationTitle() string { return msgs.text(textGamepadInformationTitle) }
 
-// GamepadInformationSubtitle says "Set the brand and model to find the controller manual."
+// GamepadInformationSubtitle says "Controller details, supported features and manual."
 // in the language the app shows under cx.
 func GamepadInformationSubtitle(cx *core.Scope) string {
 	return textFor(cx, textGamepadInformationSubtitle)
@@ -906,13 +1432,6 @@ func GamepadModelPlaceholder(cx *core.Scope) string { return textFor(cx, textGam
 
 // GamepadModelPlaceholder is the package's GamepadModelPlaceholder in the language of msgs.
 func (msgs Messages) GamepadModelPlaceholder() string { return msgs.text(textGamepadModelPlaceholder) }
-
-// GamepadBluetoothAddress says "Bluetooth address"
-// in the language the app shows under cx.
-func GamepadBluetoothAddress(cx *core.Scope) string { return textFor(cx, textGamepadBluetoothAddress) }
-
-// GamepadBluetoothAddress is the package's GamepadBluetoothAddress in the language of msgs.
-func (msgs Messages) GamepadBluetoothAddress() string { return msgs.text(textGamepadBluetoothAddress) }
 
 // GamepadViewManual says "View manual"
 // in the language the app shows under cx.
@@ -974,20 +1493,6 @@ func GamepadInformationLoadFailed(cx *core.Scope) string {
 func (msgs Messages) GamepadInformationLoadFailed() string {
 	return msgs.text(textGamepadInformationLoadFailed)
 }
-
-// GamepadInfoTitle says "Characteristics"
-// in the language the app shows under cx.
-func GamepadInfoTitle(cx *core.Scope) string { return textFor(cx, textGamepadInfoTitle) }
-
-// GamepadInfoTitle is the package's GamepadInfoTitle in the language of msgs.
-func (msgs Messages) GamepadInfoTitle() string { return msgs.text(textGamepadInfoTitle) }
-
-// GamepadInfoSubtitle says "Controller information and supported features."
-// in the language the app shows under cx.
-func GamepadInfoSubtitle(cx *core.Scope) string { return textFor(cx, textGamepadInfoSubtitle) }
-
-// GamepadInfoSubtitle is the package's GamepadInfoSubtitle in the language of msgs.
-func (msgs Messages) GamepadInfoSubtitle() string { return msgs.text(textGamepadInfoSubtitle) }
 
 // GamepadInfoHeader says "Controller information"
 // in the language the app shows under cx.
@@ -1101,6 +1606,17 @@ func (msgs Messages) ControllerConfigurationSubtitle() string {
 	return msgs.text(textControllerConfigurationSubtitle)
 }
 
+// ControllerConfigurationButtonMapping says "Button mapping"
+// in the language the app shows under cx.
+func ControllerConfigurationButtonMapping(cx *core.Scope) string {
+	return textFor(cx, textControllerConfigurationButtonMapping)
+}
+
+// ControllerConfigurationButtonMapping is the package's ControllerConfigurationButtonMapping in the language of msgs.
+func (msgs Messages) ControllerConfigurationButtonMapping() string {
+	return msgs.text(textControllerConfigurationButtonMapping)
+}
+
 // ControllerConfigurationVibration says "Vibration"
 // in the language the app shows under cx.
 func ControllerConfigurationVibration(cx *core.Scope) string {
@@ -1112,7 +1628,7 @@ func (msgs Messages) ControllerConfigurationVibration() string {
 	return msgs.text(textControllerConfigurationVibration)
 }
 
-// ControllerConfigurationTurbo says "Turbo"
+// ControllerConfigurationTurbo says "Turbo mode"
 // in the language the app shows under cx.
 func ControllerConfigurationTurbo(cx *core.Scope) string {
 	return textFor(cx, textControllerConfigurationTurbo)
@@ -1894,19 +2410,33 @@ func (msgs Messages) ConfigMacroStep(number string) string {
 	}
 }
 
-// ConfigMacroAddStep says "Add step"
+// ConfigMacroAddStep says "Add"
 // in the language the app shows under cx.
 func ConfigMacroAddStep(cx *core.Scope) string { return textFor(cx, textConfigMacroAddStep) }
 
 // ConfigMacroAddStep is the package's ConfigMacroAddStep in the language of msgs.
 func (msgs Messages) ConfigMacroAddStep() string { return msgs.text(textConfigMacroAddStep) }
 
-// ConfigMacroClear says "Clear macro"
+// ConfigMacroClear says "Clear"
 // in the language the app shows under cx.
 func ConfigMacroClear(cx *core.Scope) string { return textFor(cx, textConfigMacroClear) }
 
 // ConfigMacroClear is the package's ConfigMacroClear in the language of msgs.
 func (msgs Messages) ConfigMacroClear() string { return msgs.text(textConfigMacroClear) }
+
+// ConfigMacroClearTitle says "Clear macro?"
+// in the language the app shows under cx.
+func ConfigMacroClearTitle(cx *core.Scope) string { return textFor(cx, textConfigMacroClearTitle) }
+
+// ConfigMacroClearTitle is the package's ConfigMacroClearTitle in the language of msgs.
+func (msgs Messages) ConfigMacroClearTitle() string { return msgs.text(textConfigMacroClearTitle) }
+
+// ConfigMacroClearMessage says "This slot will be reset to its default button macro. The other slots keep their steps."
+// in the language the app shows under cx.
+func ConfigMacroClearMessage(cx *core.Scope) string { return textFor(cx, textConfigMacroClearMessage) }
+
+// ConfigMacroClearMessage is the package's ConfigMacroClearMessage in the language of msgs.
+func (msgs Messages) ConfigMacroClearMessage() string { return msgs.text(textConfigMacroClearMessage) }
 
 // ConfigMacroDuplicate says "Duplicate"
 // in the language the app shows under cx.
@@ -1951,6 +2481,31 @@ func ConfigMacroDone(cx *core.Scope) string { return textFor(cx, textConfigMacro
 // ConfigMacroDone is the package's ConfigMacroDone in the language of msgs.
 func (msgs Messages) ConfigMacroDone() string { return msgs.text(textConfigMacroDone) }
 
+// ConfigMacroAddAnother says "Add another step"
+// in the language the app shows under cx.
+func ConfigMacroAddAnother(cx *core.Scope) string { return textFor(cx, textConfigMacroAddAnother) }
+
+// ConfigMacroAddAnother is the package's ConfigMacroAddAnother in the language of msgs.
+func (msgs Messages) ConfigMacroAddAnother() string { return msgs.text(textConfigMacroAddAnother) }
+
+// ConfigMacroRepeat says "Repeat macro"
+// in the language the app shows under cx.
+func ConfigMacroRepeat(cx *core.Scope) string { return textFor(cx, textConfigMacroRepeat) }
+
+// ConfigMacroRepeat is the package's ConfigMacroRepeat in the language of msgs.
+func (msgs Messages) ConfigMacroRepeat() string { return msgs.text(textConfigMacroRepeat) }
+
+// ConfigMacroRepeatInterval says "Repeat interval"
+// in the language the app shows under cx.
+func ConfigMacroRepeatInterval(cx *core.Scope) string {
+	return textFor(cx, textConfigMacroRepeatInterval)
+}
+
+// ConfigMacroRepeatInterval is the package's ConfigMacroRepeatInterval in the language of msgs.
+func (msgs Messages) ConfigMacroRepeatInterval() string {
+	return msgs.text(textConfigMacroRepeatInterval)
+}
+
 // ConfigMacroSteps says "Steps"
 // in the language the app shows under cx.
 func ConfigMacroSteps(cx *core.Scope) string { return textFor(cx, textConfigMacroSteps) }
@@ -1964,6 +2519,34 @@ func ConfigMacroEmpty(cx *core.Scope) string { return textFor(cx, textConfigMacr
 
 // ConfigMacroEmpty is the package's ConfigMacroEmpty in the language of msgs.
 func (msgs Messages) ConfigMacroEmpty() string { return msgs.text(textConfigMacroEmpty) }
+
+// ConfigMacroPreview says "Preview"
+// in the language the app shows under cx.
+func ConfigMacroPreview(cx *core.Scope) string { return textFor(cx, textConfigMacroPreview) }
+
+// ConfigMacroPreview is the package's ConfigMacroPreview in the language of msgs.
+func (msgs Messages) ConfigMacroPreview() string { return msgs.text(textConfigMacroPreview) }
+
+// ConfigMacroScrollLeft says "Scroll preview left"
+// in the language the app shows under cx.
+func ConfigMacroScrollLeft(cx *core.Scope) string { return textFor(cx, textConfigMacroScrollLeft) }
+
+// ConfigMacroScrollLeft is the package's ConfigMacroScrollLeft in the language of msgs.
+func (msgs Messages) ConfigMacroScrollLeft() string { return msgs.text(textConfigMacroScrollLeft) }
+
+// ConfigMacroScrollRight says "Scroll preview right"
+// in the language the app shows under cx.
+func ConfigMacroScrollRight(cx *core.Scope) string { return textFor(cx, textConfigMacroScrollRight) }
+
+// ConfigMacroScrollRight is the package's ConfigMacroScrollRight in the language of msgs.
+func (msgs Messages) ConfigMacroScrollRight() string { return msgs.text(textConfigMacroScrollRight) }
+
+// ConfigMacroNoActions says "No actions"
+// in the language the app shows under cx.
+func ConfigMacroNoActions(cx *core.Scope) string { return textFor(cx, textConfigMacroNoActions) }
+
+// ConfigMacroNoActions is the package's ConfigMacroNoActions in the language of msgs.
+func (msgs Messages) ConfigMacroNoActions() string { return msgs.text(textConfigMacroNoActions) }
 
 // ConfigMacroEditStep says "Edit macro step"
 // in the language the app shows under cx.
@@ -2396,6 +2979,20 @@ func DevicesPanelSubtitle(cx *core.Scope) string { return textFor(cx, textDevice
 // DevicesPanelSubtitle is the package's DevicesPanelSubtitle in the language of msgs.
 func (msgs Messages) DevicesPanelSubtitle() string { return msgs.text(textDevicesPanelSubtitle) }
 
+// ConnectionHintTitle says "Connection from GoPad"
+// in the language the app shows under cx.
+func ConnectionHintTitle(cx *core.Scope) string { return textFor(cx, textConnectionHintTitle) }
+
+// ConnectionHintTitle is the package's ConnectionHintTitle in the language of msgs.
+func (msgs Messages) ConnectionHintTitle() string { return msgs.text(textConnectionHintTitle) }
+
+// ConnectionHintBody says "Connect and disconnect the controller only from GoPad, not from system Bluetooth or other apps."
+// in the language the app shows under cx.
+func ConnectionHintBody(cx *core.Scope) string { return textFor(cx, textConnectionHintBody) }
+
+// ConnectionHintBody is the package's ConnectionHintBody in the language of msgs.
+func (msgs Messages) ConnectionHintBody() string { return msgs.text(textConnectionHintBody) }
+
 // Close says "Close"
 // in the language the app shows under cx.
 func Close(cx *core.Scope) string { return textFor(cx, textClose) }
@@ -2508,98 +3105,6 @@ func ThemeLight(cx *core.Scope) string { return textFor(cx, textThemeLight) }
 // ThemeLight is the package's ThemeLight in the language of msgs.
 func (msgs Messages) ThemeLight() string { return msgs.text(textThemeLight) }
 
-// AccountButton says "Account"
-// in the language the app shows under cx.
-func AccountButton(cx *core.Scope) string { return textFor(cx, textAccountButton) }
-
-// AccountButton is the package's AccountButton in the language of msgs.
-func (msgs Messages) AccountButton() string { return msgs.text(textAccountButton) }
-
-// AccountTitle says "Account"
-// in the language the app shows under cx.
-func AccountTitle(cx *core.Scope) string { return textFor(cx, textAccountTitle) }
-
-// AccountTitle is the package's AccountTitle in the language of msgs.
-func (msgs Messages) AccountTitle() string { return msgs.text(textAccountTitle) }
-
-// AccountSubtitle says "Sign in, connect your controller and join the game."
-// in the language the app shows under cx.
-func AccountSubtitle(cx *core.Scope) string { return textFor(cx, textAccountSubtitle) }
-
-// AccountSubtitle is the package's AccountSubtitle in the language of msgs.
-func (msgs Messages) AccountSubtitle() string { return msgs.text(textAccountSubtitle) }
-
-// AccountEmail says "Email"
-// in the language the app shows under cx.
-func AccountEmail(cx *core.Scope) string { return textFor(cx, textAccountEmail) }
-
-// AccountEmail is the package's AccountEmail in the language of msgs.
-func (msgs Messages) AccountEmail() string { return msgs.text(textAccountEmail) }
-
-// AccountEmailPlaceholder says "gophergamer@golang.com"
-// in the language the app shows under cx.
-func AccountEmailPlaceholder(cx *core.Scope) string { return textFor(cx, textAccountEmailPlaceholder) }
-
-// AccountEmailPlaceholder is the package's AccountEmailPlaceholder in the language of msgs.
-func (msgs Messages) AccountEmailPlaceholder() string { return msgs.text(textAccountEmailPlaceholder) }
-
-// AccountPassword says "Password"
-// in the language the app shows under cx.
-func AccountPassword(cx *core.Scope) string { return textFor(cx, textAccountPassword) }
-
-// AccountPassword is the package's AccountPassword in the language of msgs.
-func (msgs Messages) AccountPassword() string { return msgs.text(textAccountPassword) }
-
-// AccountPasswordPlaceholder says "gokiller321"
-// in the language the app shows under cx.
-func AccountPasswordPlaceholder(cx *core.Scope) string {
-	return textFor(cx, textAccountPasswordPlaceholder)
-}
-
-// AccountPasswordPlaceholder is the package's AccountPasswordPlaceholder in the language of msgs.
-func (msgs Messages) AccountPasswordPlaceholder() string {
-	return msgs.text(textAccountPasswordPlaceholder)
-}
-
-// AccountSignIn says "Sign in"
-// in the language the app shows under cx.
-func AccountSignIn(cx *core.Scope) string { return textFor(cx, textAccountSignIn) }
-
-// AccountSignIn is the package's AccountSignIn in the language of msgs.
-func (msgs Messages) AccountSignIn() string { return msgs.text(textAccountSignIn) }
-
-// AccountCreate says "Create account"
-// in the language the app shows under cx.
-func AccountCreate(cx *core.Scope) string { return textFor(cx, textAccountCreate) }
-
-// AccountCreate is the package's AccountCreate in the language of msgs.
-func (msgs Messages) AccountCreate() string { return msgs.text(textAccountCreate) }
-
-// AccountConfirmPassword says "Confirm password"
-// in the language the app shows under cx.
-func AccountConfirmPassword(cx *core.Scope) string { return textFor(cx, textAccountConfirmPassword) }
-
-// AccountConfirmPassword is the package's AccountConfirmPassword in the language of msgs.
-func (msgs Messages) AccountConfirmPassword() string { return msgs.text(textAccountConfirmPassword) }
-
-// AccountConfirmPasswordPlaceholder says "Repeat your password"
-// in the language the app shows under cx.
-func AccountConfirmPasswordPlaceholder(cx *core.Scope) string {
-	return textFor(cx, textAccountConfirmPasswordPlaceholder)
-}
-
-// AccountConfirmPasswordPlaceholder is the package's AccountConfirmPasswordPlaceholder in the language of msgs.
-func (msgs Messages) AccountConfirmPasswordPlaceholder() string {
-	return msgs.text(textAccountConfirmPasswordPlaceholder)
-}
-
-// AccountBackToSignIn says "Back to sign in"
-// in the language the app shows under cx.
-func AccountBackToSignIn(cx *core.Scope) string { return textFor(cx, textAccountBackToSignIn) }
-
-// AccountBackToSignIn is the package's AccountBackToSignIn in the language of msgs.
-func (msgs Messages) AccountBackToSignIn() string { return msgs.text(textAccountBackToSignIn) }
-
 // Compatible says "Compatible"
 // in the language the app shows under cx.
 func Compatible(cx *core.Scope) string { return textFor(cx, textCompatible) }
@@ -2663,7 +3168,7 @@ func SettingsTitle(cx *core.Scope) string { return textFor(cx, textSettingsTitle
 // SettingsTitle is the package's SettingsTitle in the language of msgs.
 func (msgs Messages) SettingsTitle() string { return msgs.text(textSettingsTitle) }
 
-// SettingsBody says "Calibration, button mapping and profiles are coming in the next version."
+// SettingsBody says "Calibration and button mapping are coming in the next version."
 // in the language the app shows under cx.
 func SettingsBody(cx *core.Scope) string { return textFor(cx, textSettingsBody) }
 
@@ -2883,6 +3388,31 @@ func ConnectFailedTitle(cx *core.Scope) string { return textFor(cx, textConnectF
 // ConnectFailedTitle is the package's ConnectFailedTitle in the language of msgs.
 func (msgs Messages) ConnectFailedTitle() string { return msgs.text(textConnectFailedTitle) }
 
+// ConnectFailedDetail says "The controller did not respond correctly. Make sure it is on and nearby, then try again."
+// in the language the app shows under cx.
+func ConnectFailedDetail(cx *core.Scope) string { return textFor(cx, textConnectFailedDetail) }
+
+// ConnectFailedDetail is the package's ConnectFailedDetail in the language of msgs.
+func (msgs Messages) ConnectFailedDetail() string { return msgs.text(textConnectFailedDetail) }
+
+// BluetoothAlreadyConnectedDetail says "Disconnect the controller from the system Bluetooth settings and try again."
+// in the language the app shows under cx.
+func BluetoothAlreadyConnectedDetail(cx *core.Scope) string {
+	return textFor(cx, textBluetoothAlreadyConnectedDetail)
+}
+
+// BluetoothAlreadyConnectedDetail is the package's BluetoothAlreadyConnectedDetail in the language of msgs.
+func (msgs Messages) BluetoothAlreadyConnectedDetail() string {
+	return msgs.text(textBluetoothAlreadyConnectedDetail)
+}
+
+// BluetoothBusyDetail says "Bluetooth is busy with a previous connection. Turn Bluetooth off and on, then try again."
+// in the language the app shows under cx.
+func BluetoothBusyDetail(cx *core.Scope) string { return textFor(cx, textBluetoothBusyDetail) }
+
+// BluetoothBusyDetail is the package's BluetoothBusyDetail in the language of msgs.
+func (msgs Messages) BluetoothBusyDetail() string { return msgs.text(textBluetoothBusyDetail) }
+
 // ScanFailedTitle says "Bluetooth unavailable"
 // in the language the app shows under cx.
 func ScanFailedTitle(cx *core.Scope) string { return textFor(cx, textScanFailedTitle) }
@@ -2946,3 +3476,24 @@ func Disconnect(cx *core.Scope) string { return textFor(cx, textDisconnect) }
 
 // Disconnect is the package's Disconnect in the language of msgs.
 func (msgs Messages) Disconnect() string { return msgs.text(textDisconnect) }
+
+// StopScan says "Stop"
+// in the language the app shows under cx.
+func StopScan(cx *core.Scope) string { return textFor(cx, textStopScan) }
+
+// StopScan is the package's StopScan in the language of msgs.
+func (msgs Messages) StopScan() string { return msgs.text(textStopScan) }
+
+// NavSettings says "Settings"
+// in the language the app shows under cx.
+func NavSettings(cx *core.Scope) string { return textFor(cx, textNavSettings) }
+
+// NavSettings is the package's NavSettings in the language of msgs.
+func (msgs Messages) NavSettings() string { return msgs.text(textNavSettings) }
+
+// NavGuide says "Guide"
+// in the language the app shows under cx.
+func NavGuide(cx *core.Scope) string { return textFor(cx, textNavGuide) }
+
+// NavGuide is the package's NavGuide in the language of msgs.
+func (msgs Messages) NavGuide() string { return msgs.text(textNavGuide) }
